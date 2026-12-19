@@ -1,0 +1,16 @@
+{
+  "name": "Theory Lab",
+  "short_name": "Theory Lab",
+  "description": "Learn music theory by experimenting with rhythm, chords and ear training.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#221d58",
+  "theme_color": "#221d58",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

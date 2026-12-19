@@ -1,0 +1,68 @@
+# Theory Lab — v1.2
+
+A standalone browser game for learning music theory by experimenting with sound.
+Teens and adults, no musical training needed. No accounts, no network services, no paid APIs.
+Every sound is synthesized live with the Web Audio API; all artwork is original inline SVG.
+
+## Play
+
+- **Easiest:** open `dist/theory-lab.html` (one self-contained file) in a browser.
+- **From source:** serve the folder and open `index.html`, for example `python3 -m http.server 8000`, then visit http://localhost:8000.
+- Tap **Power up the lab** to start sound (browsers, especially iPhone Safari, only allow audio after a tap).
+  **Start without sound** runs the lab in visual mode.
+
+## What's in v1.2
+
+| Station | Challenges (unlock in order) |
+|---|---|
+| Rhythm Lab (host: Tock) | R1 Steady Pulse · R2 Backbeat Boogie · R3 Fill the Beaker · R4 Waltz Machine · R5 Echo Beats · R6 Tap Along |
+| Chord Lab (host: Octavia) | C1 Note Hunt · C2 Interval Ladder · C3 Major Recipe · C4 Mood Swing · C5 Scale Stairs · C6 Song Builder |
+| Ear Lab (host: Echo) | E1 High or Low? · E2 Bright or Dark? · E3 Interval Detective · E4 Spot the Difference · E5 Rhythm Match · E6 Home Base |
+| Melody Lab (host: Wren) | M1 Staff Spotter · M2 Steps and Leaps · M3 Minor Moods · M4 Key Signatures · M5 Finish the Tune · M6 Melody Maker |
+| Sandbox | Free experiment: beat grid, keyboard with chord mode, chord pads, measure builder |
+| Daily Experiment | Six mixed puzzles that change every day, with a day streak |
+| Lab Notebook | Each challenge's lesson (unlocks when finished) plus a glossary |
+
+- 24 challenges, each worth 1 star plus 2 bonus-goal stars (72 total). Mistakes are explained, never penalized.
+- 8 ranks, 20 achievements, 5 instruments and 4 drum kits that unlock with stars. Replays generate new targets.
+- Ear Lab and Daily visual mode draws every sound for players who can't use audio.
+- Settings: volume, key labels, visual mode, larger text, reduced motion, Tap Along timing adjustment, backup and restore (with undo), reset progress.
+- Gentle hints: after two misses in a keyboard challenge, the right key or chord glows.
+- Controls: mouse, touch, and computer keys (A W S E D F T G Y H U J K … play C4 upward; Space/J/F tap in Tap Along; Tab/Enter/Space/Esc everywhere).
+- Progress saves in `localStorage` on this device. When hosted on a website, the game installs to the home screen and works offline (manifest + service worker).
+
+## Project layout
+
+```
+index.html            app shell
+css/styles.css        all styles
+js/theory.js          music theory core (pure)
+js/challenges.js      challenge definitions + checking logic (pure)
+js/progress.js        stars, ranks, unlocks, achievements (pure)
+js/storage.js         save/load with validation and fallbacks
+js/audio.js           Web Audio engine, sequencer, timeline
+js/art.js             SVG characters, scenes, notation, diagrams
+js/widgets.js         DOM helpers, beat grid, keyboard, measure builder
+js/lab-*.js           Rhythm, Chord, Ear and Melody labs and the Sandbox
+js/app.js             router, hub, menus, completion, daily, notebook, settings
+js/pwa.js             registers the offline service worker (hosted builds only)
+sw.js, manifest.webmanifest, icons/   install-to-home-screen package
+tools/build.js        builds dist/theory-lab.html and dist/theory-lab-artifact.html
+tests/unit/           Node unit tests (node:test, no dependencies)
+tests/browser/run.js  Playwright end-to-end tests (Chromium)
+```
+
+## Develop and test
+
+```
+npm test               # unit tests (Node 18+)
+npm run build          # writes dist/theory-lab.html
+npm run test:browser   # end-to-end tests; needs Playwright + Chromium installed
+```
+
+Browser tests write screenshots and `browser-results.json` to `test-output/`.
+Add `?seed=123` to the URL for repeatable challenge targets.
+
+## Hosting
+
+Use GitHub Pages from this repository for web hosting.

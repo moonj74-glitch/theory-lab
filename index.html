@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#221d58">
+  <meta name="description" content="Theory Lab: learn music theory by experimenting with rhythm, chords, ear training and melody.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Theory Lab">
+  <meta name="format-detection" content="telephone=no">
+  <title>Theory Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M24 6h16v18l14 22q5 10-6 12H16q-11-2-6-12l14-22z' fill='%23e8f7ff' stroke='%232b2559' stroke-width='4'/%3E%3Cpath d='M14 44q18-6 36 0l2 4q3 8-6 8H18q-9 0-6-8z' fill='%232ec4b6'/%3E%3C/svg%3E">
+  <!-- pwa:start -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <!-- pwa:end -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header id="topbar" class="topbar"></header>
+  <main id="view" tabindex="-1"></main>
+  <div id="splash" class="splash" role="dialog" aria-modal="true" aria-label="Start Theory Lab"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="live" class="sr-only" aria-live="polite"></div>
+  <div id="modal-root"></div>
+  <noscript><p style="padding:24px;color:#fff">Theory Lab needs JavaScript turned on.</p></noscript>
+  <script src="js/theory.js"></script>
+  <script src="js/challenges.js"></script>
+  <script src="js/progress.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/widgets.js"></script>
+  <script src="js/lab-rhythm.js"></script>
+  <script src="js/lab-chord.js"></script>
+  <script src="js/lab-ear.js"></script>
+  <script src="js/lab-melody.js"></script>
+  <script src="js/lab-sandbox.js"></script>
+  <script src="js/app.js"></script>
+  <!-- pwa:start -->
+  <script src="js/pwa.js"></script>
+  <!-- pwa:end -->
+</body>
+</html>

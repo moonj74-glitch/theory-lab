@@ -1,0 +1,48 @@
+// Builds dist/theory-lab.html: one self-contained file (CSS and JS inlined) that runs
+// offline by double-clicking it. Run: node tools/build.js
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const SRC = path.join(ROOT, 'index.html');
+const OUT_DIR = path.join(ROOT, 'dist');
+const OUT = path.join(OUT_DIR, 'theory-lab.html');
+
+let html = fs.readFileSync(SRC, 'utf8');
+// The offline/install package only works when hosted; single-file builds leave it out.
+html = html.replace(/\s*<!-- pwa:start -->[\s\S]*?<!-- pwa:end -->/g, '');
+let css = 0; let js = 0;
+
+html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (m, href) => {
+  css++;
+  const text = fs.readFileSync(path.join(ROOT, href), 'utf8');
+  return '<style>\n' + text + '\n</style>';
+});
+html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => {
+  js++;
+  const text = fs.readFileSync(path.join(ROOT, src), 'utf8');
+  if (/<\/script/i.test(text)) throw new Error(src + ' contains a closing script tag');
+  return '<script>\n/* ' + src + ' */\n' + text + '\n</script>';
+});
+if (/<script src=|<link rel="stylesheet"/.test(html)) throw new Error('Unresolved external reference left in build');
+if (/https?:\/\//.test(html.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, ''))) throw new Error('Build references a network URL');
+
+fs.mkdirSync(OUT_DIR, { recursive: true });
+fs.writeFileSync(OUT, html);
+console.log('Built ' + path.relative(ROOT, OUT) + ' (' + css + ' stylesheet, ' + js + ' scripts inlined, ' + Math.round(html.length / 1024) + ' KB)');
+
+// Artifact variant: the claude.ai viewer supplies the doctype, <html>, <head>, <body>,
+// charset and viewport tags itself, so publish only the page content.
+const head = /<head>([\s\S]*?)<\/head>/.exec(html)[1]
+  .replace(/\s*<meta charset="utf-8">/, '')
+  .replace(/\s*<meta name="viewport"[^>]*>/, '')
+  .replace(/\s*<link rel="icon"[^>]*>/, '')
+  .replace('<title>Theory Lab</title>', '<title>Theory Lab</title>\n  <meta name="claude:viewport-fit-sides" content="cover">');
+const body = /<body>([\s\S]*?)<\/body>/.exec(html)[1];
+const artifact = head.trim() + '\n' + body.trim() + '\n';
+if (/<!doctype|<html|<head>|<body>/i.test(artifact)) throw new Error('Artifact variant still has page wrapper tags');
+if (artifact.indexOf('<title>') > 8000) throw new Error('Title must sit in the first 8 KB');
+const ART = path.join(OUT_DIR, 'theory-lab-artifact.html');
+fs.writeFileSync(ART, artifact);
+console.log('Built ' + path.relative(ROOT, ART) + ' (' + Math.round(artifact.length / 1024) + ' KB)');
