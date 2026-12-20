@@ -611,3 +611,61 @@ test('merging two tabs: progress only grows, the newer settings win, identity is
   S.mergeInto(live, a);
   assert.equal(live.sandbox, sb); assert.equal(live.settings, st); assert.equal(live.challenges.R1.done, true);
 });
+
+test('unreadable progress is preserved before a save or restore can replace it', () => {
+  const mem = S.memoryStorage();
+  const first='{"schema":1,"challenges":{"C1":';
+  const second='{"schema":1,"achievements":';
+  mem.setItem(S.KEY,first);
+  const a=S.createStore(mem),state=a.load();
+  assert.equal(a.status(),'corrupt');
+  assert.deepEqual(a.unreadableCopies(),[first]);
+  state.settings.volume=.42;
+  assert.equal(a.save(state),true);
+  assert.equal(JSON.parse(mem.getItem(S.KEY)).settings.volume,.42);
+  assert.deepEqual(a.unreadableCopies(),[first]);
+  mem.setItem(S.KEY,second);
+  const b=S.createStore(mem),before=b.load();
+  const restored=S.defaultState();restored.settings.bigText=true;
+  assert.equal(b.replace(restored,before),true);
+  const c=S.createStore(mem);
+  assert.equal(c.load().settings.bigText,true);
+  assert.deepEqual(c.unreadableCopies(),[first,second]);
+});
+
+test('failed recovery copy blocks save, restore and reset without changing original text', () => {
+  const mem=S.memoryStorage(),raw='{"schema":1,"challenges":';
+  mem.setItem(S.KEY,raw);
+  const wrap={getItem:k=>mem.getItem(k),removeItem:k=>mem.removeItem(k),setItem(k,v){if(k===S.KEY+'.unreadable')throw Error('simulated quota');mem.setItem(k,v)}};
+  const store=S.createStore(wrap),state=store.load();
+  state.settings.volume=.3;
+  assert.equal(store.save(state),false);
+  assert.equal(store.recoveryBlocked(),true);
+  assert.equal(store.replace(S.defaultState(),state),false);
+  store.reset();
+  assert.equal(mem.getItem(S.KEY),raw);
+  assert.deepEqual(store.unreadableCopies(),[raw]);
+  assert.equal(mem.getItem(S.KEY+'.previous'),null);
+});
+
+test('a direct reset establishes a new generation that stale tabs cannot overwrite', () => {
+  const mem=S.memoryStorage(),a=S.createStore(mem),stA=a.load();
+  stA.challenges.C1={done:true,bonus:[false,false],plays:1};
+  assert.equal(a.save(stA),true);
+  const b=S.createStore(mem),stB=b.load();
+  a.reset();
+  assert.equal(b.wasReplaced(),true);
+  assert.equal(b.save(stB),false);
+  assert.equal(P.doneCount(S.createStore(mem).load()),0);
+  assert.equal(a.kept().state.challenges.C1.done,true);
+});
+
+test('malformed recovery history is left intact and never overwritten', () => {
+  const mem=S.memoryStorage(),raw='{incomplete primary',history='{incomplete history';
+  mem.setItem(S.KEY,raw);mem.setItem(S.KEY+'.unreadable',history);
+  const store=S.createStore(mem),state=store.load();
+  assert.equal(store.save(state),false);
+  assert.equal(mem.getItem(S.KEY),raw);
+  assert.equal(mem.getItem(S.KEY+'.unreadable'),history);
+  assert.deepEqual(store.unreadableCopies(),[history,raw]);
+});

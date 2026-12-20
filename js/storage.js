@@ -191,12 +191,58 @@
     var lastStatus = 'new';
     var activeReplacement = null;
     var previousKey = KEY + '.previous';
+    var unreadableKey = KEY + '.unreadable';
+    var recoveryBlocked = false;
 
-    function readStored() {
-      var text = backend.getItem(KEY);
+    function readStored(storage) {
+      var text = (storage || backend).getItem(KEY);
       var data;
       try { data = JSON.parse(text); } catch (e) { data = null; }
       return { text: text, data: data };
+    }
+    function isUnreadable(stored) {
+      var data = stored.data;
+      return stored.text !== null && !(data && typeof data === 'object' && !Array.isArray(data) &&
+        (data.schema === SCHEMA || newerSchema(data.schema)));
+    }
+    function readRecovery(storage) {
+      var text = storage.getItem(unreadableKey);
+      if (text === null) return [];
+      var copies = JSON.parse(text);
+      if (!Array.isArray(copies) || !copies.every(function (copy) { return typeof copy === 'string'; })) {
+        throw new Error('Unreadable recovery history');
+      }
+      return copies;
+    }
+    // Preserve the exact raw text before an ordinary save, reset or restore
+    // replaces unreadable progress. A failed recovery write blocks replacement.
+    function preserveUnreadable(stored) {
+      recoveryBlocked = false;
+      if (!isUnreadable(stored)) return true;
+      try {
+        var copies = readRecovery(backend);
+        if (copies.indexOf(stored.text) < 0) {
+          copies.push(stored.text);
+          var text = JSON.stringify(copies);
+          backend.setItem(unreadableKey, text);
+          if (backend.getItem(unreadableKey) !== text) throw new Error('Recovery copy did not persist');
+        }
+        if (backend.getItem(KEY) !== stored.text) throw new Error('Progress changed while preserving it');
+        return true;
+      } catch (e) { recoveryBlocked = true; return false; }
+    }
+    function unreadableCopies() {
+      var storage = real || backend, copies = [];
+      try {
+        try { copies = readRecovery(storage); }
+        catch (e) {
+          var raw = storage.getItem(unreadableKey);
+          if (raw !== null) copies.push(raw);
+        }
+        var stored = readStored(storage);
+        if (isUnreadable(stored) && copies.indexOf(stored.text) < 0) copies.push(stored.text);
+      } catch (e) { /* storage is unavailable */ }
+      return copies;
     }
     function replacementOf(data) {
       return data && typeof data._replacementId === 'string' ? data._replacementId : null;
@@ -225,7 +271,9 @@
       var text;
       try {
         text = encode(state, activeReplacement);
-        if (!writable(readStored().data)) return false;
+        var stored = readStored();
+        if (!writable(stored.data) || !preserveUnreadable(stored)) return false;
+        if (backend.getItem(KEY) !== stored.text) return false;
         backend.setItem(KEY, text);
         return true;
       } catch (e) {
@@ -244,7 +292,7 @@
       var writtenBackup;
       try {
         var stored = readStored();
-        if (!writable(stored.data)) return false;
+        if (!writable(stored.data) || !preserveUnreadable(stored)) return false;
         var id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
         var text = encode(state, id);
         var merged = stored.data && stored.data.schema === SCHEMA ? mergeStates(sanitize(stored.data), previous) : previous;
@@ -269,11 +317,13 @@
     }
     function reset() {
       var empty = defaultState();
-      try { if (writable(readStored().data)) { backend.removeItem(KEY); activeReplacement = null; } } catch (e) { /* ignore */ }
+      try { replace(empty, sanitize(readStored().data)); } catch (e) { /* existing data stays untouched */ }
       return empty;
     }
     return {
       load: load, save: save, replace: replace, reset: reset,
+      unreadableCopies: unreadableCopies,
+      recoveryBlocked: function () { return recoveryBlocked; },
       newerSaveText: function () {
         try { var o = readStored(); return o.data && newerSchema(o.data.schema) ? o.text : null; } catch (e) { return null; }
       },
