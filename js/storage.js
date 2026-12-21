@@ -111,16 +111,24 @@
     };
   }
 
-  /** Probe a storage object; returns it if it works, else null. */
-  function probe(storage) {
+  /** Read probe: can this storage serve getItem? Stored progress may still be readable. */
+  function probeRead(storage) {
     try {
-      if (!storage) return null;
+      if (!storage || typeof storage.getItem !== 'function') return null;
+      storage.getItem('__theoryLab_probe__');
+      return storage;
+    } catch (e) { return null; }
+  }
+  /** Write probe: can setItem persist right now? (A full quota fails here first.) */
+  function probeWrite(storage) {
+    try {
+      if (!storage || typeof storage.setItem !== 'function') return false;
       var k = '__theoryLab_probe__';
       storage.setItem(k, '1');
       var ok = storage.getItem(k) === '1';
       storage.removeItem(k);
-      return ok ? storage : null;
-    } catch (e) { return null; }
+      return ok;
+    } catch (e) { return false; }
   }
 
   // ---------------------------------------------------------------- merging two copies of progress
@@ -185,9 +193,12 @@
   }
 
   function createStore(storage) {
-    var real = probe(storage);
+    // Read and write availability are separate: a full quota can make every setItem
+    // fail while getItem still serves valid stored progress. Keep the real backend
+    // for reading in that case, and let later saves retry it once space clears.
+    var real = probeRead(storage);
     var backend = real || memoryStorage();
-    var persistent = !!real;
+    var persistent = !!real && probeWrite(real);
     var lastStatus = 'new';
     var activeReplacement = null;
     var previousKey = KEY + '.previous';
@@ -300,7 +311,9 @@
         if (!writable(stored.data) || !preserveUnreadable(stored)) return false;
         if (backend.getItem(KEY) !== stored.text) return false;
         backend.setItem(KEY, text);
-        return backend.getItem(KEY) === text; // storage that silently drops a write has not saved
+        var saved = backend.getItem(KEY) === text; // storage that silently drops a write has not saved
+        if (saved && real && backend === real) persistent = true; // quota may have cleared since startup
+        return saved;
       } catch (e) {
         // Preserve the existing session-only fallback if storage becomes unavailable.
         if (persistent && text !== undefined) {
@@ -363,7 +376,12 @@
         try { var o = readStored().data; return o && o.schema === SCHEMA && writable(o) ? sanitize(o) : null; } catch (e) { return null; }
       },
       keep: function (state) {
-        try { if (!writable(readStored().data)) return false; backend.setItem(previousKey, safetyCopy(state)); return true; } catch (e) { return false; }
+        try {
+          if (!writable(readStored().data)) return false;
+          var text = safetyCopy(state);
+          backend.setItem(previousKey, text);
+          return backend.getItem(previousKey) === text; // a silently dropped undo copy is not kept
+        } catch (e) { return false; }
       },
       kept: function () {
         try {
