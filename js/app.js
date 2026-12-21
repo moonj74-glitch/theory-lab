@@ -39,13 +39,20 @@
     return true;
   }
 
+  var warnedSaveFailure = false;
   /** Normal saves union progress from open tabs that loaded the same save generation. */
   function saveNow() {
     clearTimeout(saveTimer); saveTimer = null;
     if (blockSave()) return;
     var stored = store.peek();
     if (stored) S.mergeInto(state, stored);
-    if (!store.save(state)) blockSave();
+    if (store.save(state)) warnedSaveFailure = false;
+    else if (!blockSave() && !warnedSaveFailure) {
+      warnedSaveFailure = true;
+      ui.toast(store.recoveryBlocked() ?
+        'Saved progress could not be set aside, so saving is paused to protect it. Settings can show the unreadable copy and export your current progress.' :
+        'Progress could not be saved on this device. Use Settings to make a backup.', { icon: '⚠', ms: 9000 });
+    }
   }
   function replaceProgress(next) {
     if (blockSave()) return false;
@@ -640,6 +647,7 @@
         h('span', { class: 'backup-btns' },
           h('button', { type: 'button', class: 'btn btn-ghost btn-sm', id: 'backup-save', onclick: saveBackupFile }, '\u2B07 Save backup file'),
           h('button', { type: 'button', class: 'btn btn-ghost btn-sm', id: 'backup-copy', onclick: copyBackupCode }, 'Copy backup code'),
+          store.unreadableCopies().length ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', id: 'backup-unreadable', onclick: function () { setTimeout(showUnreadableCopies, 50); } }, 'View unreadable save copies') : null,
           h('button', { type: 'button', class: 'btn btn-ghost btn-sm', id: 'backup-restore', onclick: function () { setTimeout(openRestore, 50); } }, 'Restore\u2026'),
           store.kept() ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', id: 'backup-undo', onclick: function () { setTimeout(undoRestore, 50); } }, 'Undo last restore or reset') : null)),
       h('p', { class: 'muted small' }, 'A backup holds your stars, achievements, notebook pages, settings and Sandbox groove. Keep the file somewhere safe, or paste the code into a note. Restoring on another device or browser brings your progress with you.'),
@@ -681,6 +689,25 @@
     var ta = h('textarea', { class: 'backup-text', readonly: true, 'aria-label': 'Backup code', rows: 6 }); ta.value = backupText();
     ui.modal({ title: 'Your backup code', body: h('div', {}, h('p', {}, 'Select all of this text and copy it somewhere safe.'), ta), actions: [{ label: 'Done', primary: true }] });
     setTimeout(function () { try { ta.focus(); ta.select(); } catch (e) { /* ignore */ } }, 60);
+  }
+  function showUnreadableCopies() {
+    var copies = store.unreadableCopies();
+    var body = h('div', {}, h('p', {}, 'These are the original saved texts that Theory Lab could not read. Copy or download them before changing anything else.'));
+    copies.forEach(function (text, index) {
+      var label = 'Unreadable save copy ' + (index + 1);
+      var ta = h('textarea', { class: 'backup-text', readonly: true, 'aria-label': label, rows: 4 });
+      ta.value = text;
+      body.appendChild(h('div', {}, h('p', {}, label), ta,
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: function () {
+          try {
+            var url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+            var a = h('a', { href: url, download: 'theory-lab-unreadable-' + (index + 1) + '.txt' });
+            doc.body.appendChild(a); a.click(); doc.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          } catch (e) { ta.focus(); ta.select(); }
+        } }, 'Download copy')));
+    });
+    ui.modal({ title: 'Unreadable save copies', body: body, actions: [{ label: 'Done', primary: true }] });
   }
   function openRestore() {
     var parsed = null;
@@ -779,7 +806,7 @@
         setTimeout(function () { splash.hidden = true; }, 450);
         route();
         if (loadStatus === 'future') blockNewerSave();
-        if (loadStatus === 'corrupt') ui.toast('Your saved progress could not be read, so the lab started fresh.', { icon: '⚠', ms: 6000 });
+        if (loadStatus === 'corrupt') ui.toast('Your saved progress could not be read. Theory Lab will keep the unreadable copy before saving new progress. Settings can show it.', { icon: '⚠', ms: 9000 });
         if (!store.isPersistent()) ui.toast('This browser is blocking local storage. Progress will last until you close the page.', { icon: '⚠', ms: 6000 });
       };
       if (!withSound) { if (!state.settings.visual) { state.settings.visual = true; saveSoon(); } finish(); return; }
