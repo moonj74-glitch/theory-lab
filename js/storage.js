@@ -193,6 +193,7 @@
     var previousKey = KEY + '.previous';
     var unreadableKey = KEY + '.unreadable';
     var recoveryBlocked = false;
+    var detached = null; // set while a storage failure has this tab keeping progress in memory: { replacement }
 
     function readStored(storage) {
       var text = (storage || backend).getItem(KEY);
@@ -267,7 +268,31 @@
       lastStatus = data && typeof data === 'object' && data.schema === SCHEMA ? 'loaded' : 'corrupt';
       return sanitize(data);
     }
+    // After a storage failure (often just full), each later save tries the real storage again. Progress another
+    // tab stored meanwhile is united with this tab's; a reset or restore made elsewhere is never overwritten.
+    function reattach(state) {
+      var memory = backend;
+      backend = real;
+      try {
+        var stored = readStored();
+        var blocked = (stored.data && newerSchema(stored.data.schema)) || replacementOf(stored.data) !== detached.replacement;
+        if (blocked || !preserveUnreadable(stored)) { backend = memory; return false; }
+        var compatible = stored.data && stored.data.schema === SCHEMA;
+        var replacedHere = activeReplacement !== detached.replacement; // this tab reset or restored while detached
+        if (replacedHere) {
+          var undo = memory.getItem(previousKey);
+          if (undo) backend.setItem(previousKey, undo);
+        }
+        var text = encode(compatible && !replacedHere ? mergeStates(sanitize(stored.data), state) : state, activeReplacement);
+        if (backend.getItem(KEY) !== stored.text) { backend = memory; return false; }
+        backend.setItem(KEY, text);
+        if (backend.getItem(KEY) !== text) { backend = memory; return false; }
+        persistent = true; detached = null;
+        return true;
+      } catch (e) { backend = memory; return false; }
+    }
     function save(state) {
+      if (detached && reattach(state)) return true;
       var text;
       try {
         text = encode(state, activeReplacement);
@@ -279,6 +304,7 @@
       } catch (e) {
         // Preserve the existing session-only fallback if storage becomes unavailable.
         if (persistent && text !== undefined) {
+          detached = { replacement: activeReplacement };
           backend = memoryStorage(); persistent = false; backend.setItem(KEY, text);
         }
         return false;
@@ -315,6 +341,7 @@
         return false;
       }
     }
+    // Returns empty progress even when storage refused the reset; use replace() where the result matters (the app does).
     function reset() {
       var empty = defaultState();
       try { replace(empty, sanitize(readStored().data)); } catch (e) { /* existing data stays untouched */ }
@@ -345,6 +372,8 @@
       },
       dropKept: function () { try { if (writable(readStored().data)) backend.removeItem(previousKey); } catch (e) { /* ignore */ } },
       isPersistent: function () { return persistent; },
+      /** True while storage has failed and this tab holds the only copy of newer progress. */
+      onlyInThisTab: function () { return detached !== null; },
       status: function () { return lastStatus; }
     };
   }

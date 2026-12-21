@@ -669,3 +669,46 @@ test('malformed recovery history is left intact and never overwritten', () => {
   assert.equal(mem.getItem(S.KEY+'.unreadable'),history);
   assert.deepEqual(store.unreadableCopies(),[history,raw]);
 });
+
+// ---------------------------------------------------------------- storage that fails, then recovers
+(function () {
+  const St = require('../../js/storage.js');
+  function flaky() {
+    const m = St.memoryStorage(); const o = { full: false, m, getItem: m.getItem, removeItem: m.removeItem, setItem(k, v) { if (o.full && k.indexOf('probe') < 0) throw new Error('QuotaExceededError'); m.setItem(k, v); } };
+    return o;
+  }
+  const done = () => ({ done: true, bonus: [false, false], plays: 1 });
+  const readMain = (f) => JSON.parse(f.m.getItem(St.KEY));
+  test('progress made while storage is full reaches storage as soon as there is room', () => {
+    const f = flaky(); const s = St.createStore(f); const st = s.load();
+    st.challenges.C1 = done(); assert.equal(s.save(st), true);
+    f.full = true; st.challenges.C2 = done();
+    assert.equal(s.save(st), false); assert.equal(s.onlyInThisTab(), true); assert.equal(s.isPersistent(), false);
+    s.save(st); assert.equal(s.onlyInThisTab(), true, 'still full');
+    // Another tab finished C3 while this one was cut off.
+    const other = readMain(f); other.challenges.C3 = done(); f.m.setItem(St.KEY, JSON.stringify(other));
+    f.full = false; assert.equal(s.save(st), true); assert.equal(s.onlyInThisTab(), false); assert.equal(s.isPersistent(), true);
+    assert.deepEqual(Object.keys(readMain(f).challenges).sort(), ['C1', 'C2', 'C3']);
+  });
+  test('a cut-off tab never writes over a reset or a newer version', () => {
+    for (const change of [(f) => { const t = St.createStore(f.m); t.replace(St.defaultState(), t.load()); }, (f) => f.m.setItem(St.KEY, '{"schema":9,"x":1}')]) {
+      const f = flaky(); const s = St.createStore(f); const st = s.load(); st.challenges.C1 = done(); s.save(st);
+      f.full = true; st.challenges.C2 = done(); s.save(st); change(f); f.full = false;
+      const before = f.m.getItem(St.KEY); s.save(st);
+      assert.equal(f.m.getItem(St.KEY), before); assert.equal(s.onlyInThisTab(), true);
+    }
+  });
+  test('a restore made while storage is full is written whole, with its undo copy', () => {
+    const f = flaky(); const s = St.createStore(f); const st = s.load(); st.challenges.C1 = done(); s.save(st);
+    f.full = true; s.save(st);
+    const next = St.defaultState(); next.challenges.C5 = done(); assert.equal(s.replace(next, st), true);
+    f.full = false; assert.equal(s.save(next), true);
+    assert.deepEqual(Object.keys(readMain(f).challenges), ['C5']);
+    assert.deepEqual(Object.keys(s.kept().state.challenges), ['C1']);
+  });
+  test('unreadable progress is still set aside before a recovered save replaces it', () => {
+    const f = flaky(); const s = St.createStore(f); const st = s.load(); s.save(st); f.full = true; st.challenges.C1 = done(); s.save(st);
+    f.m.setItem(St.KEY, '{broken'); f.full = false; assert.equal(s.save(st), true);
+    assert.deepEqual(s.unreadableCopies(), ['{broken']); assert.deepEqual(Object.keys(readMain(f).challenges), ['C1']);
+  });
+})();

@@ -2381,6 +2381,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var previousKey = KEY + '.previous';
     var unreadableKey = KEY + '.unreadable';
     var recoveryBlocked = false;
+    var detached = null; // set while a storage failure has this tab keeping progress in memory: { replacement }
 
     function readStored(storage) {
       var text = (storage || backend).getItem(KEY);
@@ -2455,7 +2456,31 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       lastStatus = data && typeof data === 'object' && data.schema === SCHEMA ? 'loaded' : 'corrupt';
       return sanitize(data);
     }
+    // After a storage failure (often just full), each later save tries the real storage again. Progress another
+    // tab stored meanwhile is united with this tab's; a reset or restore made elsewhere is never overwritten.
+    function reattach(state) {
+      var memory = backend;
+      backend = real;
+      try {
+        var stored = readStored();
+        var blocked = (stored.data && newerSchema(stored.data.schema)) || replacementOf(stored.data) !== detached.replacement;
+        if (blocked || !preserveUnreadable(stored)) { backend = memory; return false; }
+        var compatible = stored.data && stored.data.schema === SCHEMA;
+        var replacedHere = activeReplacement !== detached.replacement; // this tab reset or restored while detached
+        if (replacedHere) {
+          var undo = memory.getItem(previousKey);
+          if (undo) backend.setItem(previousKey, undo);
+        }
+        var text = encode(compatible && !replacedHere ? mergeStates(sanitize(stored.data), state) : state, activeReplacement);
+        if (backend.getItem(KEY) !== stored.text) { backend = memory; return false; }
+        backend.setItem(KEY, text);
+        if (backend.getItem(KEY) !== text) { backend = memory; return false; }
+        persistent = true; detached = null;
+        return true;
+      } catch (e) { backend = memory; return false; }
+    }
     function save(state) {
+      if (detached && reattach(state)) return true;
       var text;
       try {
         text = encode(state, activeReplacement);
@@ -2467,6 +2492,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       } catch (e) {
         // Preserve the existing session-only fallback if storage becomes unavailable.
         if (persistent && text !== undefined) {
+          detached = { replacement: activeReplacement };
           backend = memoryStorage(); persistent = false; backend.setItem(KEY, text);
         }
         return false;
@@ -2503,6 +2529,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         return false;
       }
     }
+    // Returns empty progress even when storage refused the reset; use replace() where the result matters (the app does).
     function reset() {
       var empty = defaultState();
       try { replace(empty, sanitize(readStored().data)); } catch (e) { /* existing data stays untouched */ }
@@ -2533,6 +2560,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       },
       dropKept: function () { try { if (writable(readStored().data)) backend.removeItem(previousKey); } catch (e) { /* ignore */ } },
       isPersistent: function () { return persistent; },
+      /** True while storage has failed and this tab holds the only copy of newer progress. */
+      onlyInThisTab: function () { return detached !== null; },
       status: function () { return lastStatus; }
     };
   }
@@ -5927,8 +5956,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     if (blockSave()) return;
     var stored = store.peek();
     if (stored) S.mergeInto(state, stored);
-    if (store.save(state)) warnedSaveFailure = false;
-    else if (!blockSave() && !warnedSaveFailure) {
+    var onlyHere = store.onlyInThisTab();
+    if (store.save(state)) {
+      if (onlyHere && !store.onlyInThisTab()) ui.toast('Saving works again. Everything from this visit is now saved on this device.', { icon: '✓', ms: 6000 });
+      if (!store.onlyInThisTab()) warnedSaveFailure = false;
+    } else if (!blockSave() && !warnedSaveFailure) {
       warnedSaveFailure = true;
       ui.toast(store.recoveryBlocked() ?
         'Saved progress could not be set aside, so saving is paused to protect it. Settings can show the unreadable copy and export your current progress.' :
@@ -5951,6 +5983,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   function saveSoon() { if (!saveTimer) saveTimer = setTimeout(saveNow, 400); }
   doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && saveTimer) saveNow(); });
   root.addEventListener('pagehide', function () { if (saveTimer) saveNow(); });
+  // Storage failed and has not recovered: closing the page would lose this visit, so let the browser ask first.
+  root.addEventListener('beforeunload', function (e) {
+    if (saveTimer || store.onlyInThisTab()) saveNow();
+    if (store.onlyInThisTab()) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   function ensureRecord(id) {
     if (!state.challenges[id]) state.challenges[id] = { done: false, bonus: [false, false], plays: 0 };
@@ -6533,7 +6570,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
           store.kept() ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', id: 'backup-undo', onclick: function () { setTimeout(undoRestore, 50); } }, 'Undo last restore or reset') : null)),
       h('p', { class: 'muted small' }, 'A backup holds your stars, achievements, notebook pages, settings and Sandbox groove. Keep the file somewhere safe, or paste the code into a note. Restoring on another device or browser brings your progress with you.'),
       h('p', { class: 'muted small' }, 'No sound on iPhone? Turn the volume up and check the silent switch. Sound starts after your first tap.'),
-      h('p', { class: 'muted small' }, 'Progress saves on this device only' + (store.isPersistent() ? '.' : '. This browser is blocking storage, so progress will reset when you close the page.') + ' No account, no tracking, no internet needed after loading.'),
+      h('p', { class: 'muted small' }, 'Progress saves on this device only' + (store.isPersistent() ? '.' : (store.onlyInThisTab() ? '. This browser refused the last save (its storage may be full), so newer progress is only in this tab. Export a backup before closing it.' : '. This browser is blocking storage, so progress will reset when you close the page.')) + ' No account, no tracking, no internet needed after loading.'),
       h('p', { class: 'muted small' }, 'Theory Lab v' + VERSION + '. All sounds are synthesized live in your browser.'));
     ui.modal({
       title: 'Settings', body: body, cls: 'settings-modal',

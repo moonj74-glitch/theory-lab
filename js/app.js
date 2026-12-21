@@ -46,8 +46,11 @@
     if (blockSave()) return;
     var stored = store.peek();
     if (stored) S.mergeInto(state, stored);
-    if (store.save(state)) warnedSaveFailure = false;
-    else if (!blockSave() && !warnedSaveFailure) {
+    var onlyHere = store.onlyInThisTab();
+    if (store.save(state)) {
+      if (onlyHere && !store.onlyInThisTab()) ui.toast('Saving works again. Everything from this visit is now saved on this device.', { icon: '✓', ms: 6000 });
+      if (!store.onlyInThisTab()) warnedSaveFailure = false;
+    } else if (!blockSave() && !warnedSaveFailure) {
       warnedSaveFailure = true;
       ui.toast(store.recoveryBlocked() ?
         'Saved progress could not be set aside, so saving is paused to protect it. Settings can show the unreadable copy and export your current progress.' :
@@ -70,6 +73,11 @@
   function saveSoon() { if (!saveTimer) saveTimer = setTimeout(saveNow, 400); }
   doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && saveTimer) saveNow(); });
   root.addEventListener('pagehide', function () { if (saveTimer) saveNow(); });
+  // Storage failed and has not recovered: closing the page would lose this visit, so let the browser ask first.
+  root.addEventListener('beforeunload', function (e) {
+    if (saveTimer || store.onlyInThisTab()) saveNow();
+    if (store.onlyInThisTab()) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   function ensureRecord(id) {
     if (!state.challenges[id]) state.challenges[id] = { done: false, bonus: [false, false], plays: 0 };
@@ -652,7 +660,7 @@
           store.kept() ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', id: 'backup-undo', onclick: function () { setTimeout(undoRestore, 50); } }, 'Undo last restore or reset') : null)),
       h('p', { class: 'muted small' }, 'A backup holds your stars, achievements, notebook pages, settings and Sandbox groove. Keep the file somewhere safe, or paste the code into a note. Restoring on another device or browser brings your progress with you.'),
       h('p', { class: 'muted small' }, 'No sound on iPhone? Turn the volume up and check the silent switch. Sound starts after your first tap.'),
-      h('p', { class: 'muted small' }, 'Progress saves on this device only' + (store.isPersistent() ? '.' : '. This browser is blocking storage, so progress will reset when you close the page.') + ' No account, no tracking, no internet needed after loading.'),
+      h('p', { class: 'muted small' }, 'Progress saves on this device only' + (store.isPersistent() ? '.' : (store.onlyInThisTab() ? '. This browser refused the last save (its storage may be full), so newer progress is only in this tab. Export a backup before closing it.' : '. This browser is blocking storage, so progress will reset when you close the page.')) + ' No account, no tracking, no internet needed after loading.'),
       h('p', { class: 'muted small' }, 'Theory Lab v' + VERSION + '. All sounds are synthesized live in your browser.'));
     ui.modal({
       title: 'Settings', body: body, cls: 'settings-modal',
