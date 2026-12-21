@@ -53,7 +53,7 @@ test('saves retry the real storage and recover when the quota clears', () => {
   assert.equal(st.challenges.C1.done, true, 'readable backend served the save');
   st.challenges.C2 = done();
   assert.equal(store.save(st), false, 'still full');
-  assert.equal(store.onlyInThisTab(), false);
+  assert.equal(store.onlyInThisTab(), true, 'the app must know, so it can ask before closing');
   f.full = false;
   assert.equal(store.save(st), true, 'recovered to real storage once there is room');
   assert.equal(store.isPersistent(), true);

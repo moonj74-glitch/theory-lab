@@ -14,6 +14,7 @@
   var store = S.createStore(safeLocalStorage());
   var state = store.load();
   var loadStatus = store.status();
+  var damagedParts = store.hasDamagedParts();
   var audio = new TL.AudioEngine();
   audio.setVolume(state.settings.volume);
   var muted = false;
@@ -48,14 +49,19 @@
     if (stored) S.mergeInto(state, stored);
     var onlyHere = store.onlyInThisTab();
     if (store.save(state)) {
-      if (onlyHere && !store.onlyInThisTab()) ui.toast('Saving works again. Everything from this visit is now saved on this device.', { icon: '✓', ms: 6000 });
-      if (!store.onlyInThisTab()) warnedSaveFailure = false;
+      if (onlyHere) ui.toast('Saving works again. Everything from this visit is now saved on this device.', { icon: '✓', ms: 6000 });
+      warnedSaveFailure = false;
+      mentionOtherProgress();
     } else if (!blockSave() && !warnedSaveFailure) {
       warnedSaveFailure = true;
       ui.toast(store.recoveryBlocked() ?
         'Saved progress could not be set aside, so saving is paused to protect it. Settings can show the unreadable copy and export your current progress.' :
         'Progress could not be saved on this device. Use Settings to make a backup.', { icon: '⚠', ms: 9000 });
     }
+  }
+  /** A reset or restore never drops what another tab saved in the meantime: it is in the undo copy. */
+  function mentionOtherProgress() {
+    if (store.tookOtherProgress()) ui.toast('Another tab had saved newer progress. It is in the safety copy: Settings, then Undo last restore or reset.', { icon: 'ℹ', ms: 9000 });
   }
   function replaceProgress(next) {
     if (blockSave()) return false;
@@ -68,15 +74,24 @@
     rewardedStars = P.totalStars(state);
     applyPrefs();
     audio.setVolume(state.settings.volume);
+    mentionOtherProgress();
+    if (store.onlyInThisTab()) ui.toast('This browser has no room to save that yet, so it is only in this tab. Keep the tab open, or make a backup.', { icon: '⚠', ms: 9000 });
     return true;
   }
   function saveSoon() { if (!saveTimer) saveTimer = setTimeout(saveNow, 400); }
-  doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && saveTimer) saveNow(); });
-  root.addEventListener('pagehide', function () { if (saveTimer) saveNow(); });
-  // Storage failed and has not recovered: closing the page would lose this visit, so let the browser ask first.
+  doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && (saveTimer || store.onlyInThisTab())) saveNow(); });
+  root.addEventListener('pagehide', function () { if (saveTimer || store.onlyInThisTab()) saveNow(); });
+  // Clear the store's short-lived safety notes once they have done their job.
+  var tidyTimer = null;
+  function tidyLater() {
+    clearTimeout(tidyTimer);
+    tidyTimer = setTimeout(function () { if (store.tidy()) tidyLater(); }, S.NOTE_MS + 500);
+  }
+  store.onNote = tidyLater; tidyLater();
+  // Progress that is stored nowhere else would be lost by closing the page, so let the browser ask first.
   root.addEventListener('beforeunload', function (e) {
     if (saveTimer || store.onlyInThisTab()) saveNow();
-    if (store.onlyInThisTab()) { e.preventDefault(); e.returnValue = ''; }
+    if (store.atRisk(state)) { e.preventDefault(); e.returnValue = ''; }
   });
 
   function ensureRecord(id) {
@@ -660,7 +675,7 @@
           store.kept() ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', id: 'backup-undo', onclick: function () { setTimeout(undoRestore, 50); } }, 'Undo last restore or reset') : null)),
       h('p', { class: 'muted small' }, 'A backup holds your stars, achievements, notebook pages, settings and Sandbox groove. Keep the file somewhere safe, or paste the code into a note. Restoring on another device or browser brings your progress with you.'),
       h('p', { class: 'muted small' }, 'No sound on iPhone? Turn the volume up and check the silent switch. Sound starts after your first tap.'),
-      h('p', { class: 'muted small' }, 'Progress saves on this device only' + (store.isPersistent() ? '.' : (store.onlyInThisTab() ? '. This browser refused the last save (its storage may be full), so newer progress is only in this tab. Export a backup before closing it.' : '. This browser is blocking storage, so progress will reset when you close the page.')) + ' No account, no tracking, no internet needed after loading.'),
+      h('p', { class: 'muted small' }, 'Progress saves on this device only' + (store.isPersistent() ? '.' : (store.onlyInThisTab() ? '. This browser refused the last save (its storage may be full), so newer progress is only in this tab. Export a backup before closing it.' : store.isFull() ? '. This browser has no room to save right now. What you saved earlier is safe.' : '. This browser is blocking storage, so progress will reset when you close the page.')) + ' No account, no tracking, no internet needed after loading.'),
       h('p', { class: 'muted small' }, 'Theory Lab v' + VERSION + '. All sounds are synthesized live in your browser.'));
     ui.modal({
       title: 'Settings', body: body, cls: 'settings-modal',
@@ -730,6 +745,7 @@
       else {
         preview.className = 'restore-preview good';
         preview.appendChild(h('p', {}, h('strong', {}, 'Backup' + (parsed.exportedAt ? ' from ' + new Date(parsed.exportedAt).toLocaleString() : '') + ': '), summaryOf(parsed.state) + '.'));
+        if (parsed.damaged) preview.appendChild(h('p', { id: 'restore-damaged' }, 'Some parts of this backup are damaged and will be left out. Keep the backup file.'));
         preview.appendChild(h('p', {}, 'Restoring replaces the progress on this device (' + summaryOf(state) + '). You can undo it afterwards from Settings.'));
       }
       if (confirmBtn) confirmBtn.disabled = !parsed.ok;
@@ -815,7 +831,9 @@
         route();
         if (loadStatus === 'future') blockNewerSave();
         if (loadStatus === 'corrupt') ui.toast('Your saved progress could not be read. Theory Lab will keep the unreadable copy before saving new progress. Settings can show it.', { icon: '⚠', ms: 9000 });
-        if (!store.isPersistent()) ui.toast('This browser is blocking local storage. Progress will last until you close the page.', { icon: '⚠', ms: 6000 });
+        if (loadStatus === 'loaded' && damagedParts) ui.toast('Some parts of your saved progress are damaged and were left out. Theory Lab will keep an exact copy before saving. Settings can show it.', { icon: '⚠', ms: 9000 });
+        if (store.isFull()) ui.toast('This browser has no room to save right now. What you saved earlier is safe. New progress stays in this tab until there is room.', { icon: '⚠', ms: 9000 });
+        else if (!store.isPersistent()) ui.toast('This browser is blocking local storage. Progress will last until you close the page.', { icon: '⚠', ms: 6000 });
       };
       if (!withSound) { if (!state.settings.visual) { state.settings.visual = true; saveSoon(); } finish(); return; }
       audio.unlock().then(function (ok) {
@@ -850,12 +868,15 @@
     view = doc.getElementById('view');
     buildTopbar();
     root.addEventListener('storage', function (e) {
-      if (e.key !== S.KEY || blockSave()) return;
+      if (typeof e.key !== 'string' || (e.key !== S.KEY && e.key.indexOf(S.NOTE_PREFIX) !== 0)) return;
+      store.sync(); // two tabs that save in the same instant can miss each other
+      if (blockSave()) return;
       var stored = store.peek();
       if (!stored) return;
       S.mergeInto(state, stored); // keep this tab's settings and Sandbox
       rewardedStars = Math.max(rewardedStars, P.totalStars(state));
       updateTopbar();
+      if (store.onlyInThisTab()) saveNow(); // the other tab may have made room
     });
     // Any gesture revives audio that iOS or the browser suspended (calls, backgrounding).
     ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {

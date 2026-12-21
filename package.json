@@ -6,7 +6,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "test": "node --test tests/unit/*.test.js",
-    "test:browser": "node tests/browser/run.js",
+    "test:browser": "node tests/browser/run.js && node tests/browser/persistence.js",
     "build": "node tools/build.js",
     "check": "npm test && npm run build && npm run test:browser"
   }

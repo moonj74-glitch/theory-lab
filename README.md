@@ -56,12 +56,26 @@ tests/browser/run.js  Playwright end-to-end tests (Chromium)
 
 ```
 npm test               # unit tests (Node 18+)
-npm run build          # writes dist/theory-lab.html
+npm run build          # writes dist/theory-lab.html and stamps sw.js, so installed games get the update
 npm run test:browser   # end-to-end tests; needs Playwright + Chromium installed
+node tests/browser/persistence.js   # saving, undo, backups and two open tabs
 ```
 
 Browser tests write screenshots and `browser-results.json` to `test-output/`.
 Add `?seed=123` to the URL for repeatable challenge targets.
+
+## How progress is protected
+
+- Two open tabs share one save. Progress from both is united, and a setting is stored only by the tab where it was changed.
+- A reset or restore keeps a safety copy that includes what other tabs had saved. Older progress never joins the save again by itself.
+- If the browser has no room, progress stays in the tab, the game says so, and closing asks first. It is stored as soon as there is room.
+- Damaged saves and undo copies, and those from a newer version, are kept exactly as they were. Settings can show them. Fields this version does not know are carried along.
+- Each save also leaves a short note under `theoryLab.save.v1.note.…` for a few seconds. If two tabs save in the same instant, either tab or the next visit repairs the save from the notes. The save key and format have not changed.
+
+Limits: an older version open in another tab leaves no notes, so a save that crosses it can still lose progress. The same goes
+for storage too full for a note. If two tabs change settings in the same instant, one change can be lost. Phones can close a tab
+without asking. If a save crosses a reset and its tab closes at once, that last bit of progress may be missing from the safety
+copy. Tested in Chromium only, not on a real iPhone.
 
 ## Hosting
 

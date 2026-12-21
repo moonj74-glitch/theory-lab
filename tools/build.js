@@ -46,3 +46,13 @@ if (artifact.indexOf('<title>') > 8000) throw new Error('Title must sit in the f
 const ART = path.join(OUT_DIR, 'theory-lab-artifact.html');
 fs.writeFileSync(ART, artifact);
 console.log('Built ' + path.relative(ROOT, ART) + ' (' + Math.round(artifact.length / 1024) + ' KB)');
+
+// Installed copies fetch new files only when sw.js changes, so stamp it with these exact files.
+const { cacheName } = require('./cache-name.js');
+const SW = path.join(ROOT, 'sw.js');
+const sw = fs.readFileSync(SW, 'utf8');
+const name = cacheName(sw);
+const stamped = sw.replace(/var CACHE = '[^':]+:'/, "var CACHE = '" + name + ":'");
+if (!stamped.includes("'" + name + ":'")) throw new Error('sw.js has no cache name to stamp');
+if (stamped !== sw) fs.writeFileSync(SW, stamped);
+console.log('Offline cache name: ' + name);

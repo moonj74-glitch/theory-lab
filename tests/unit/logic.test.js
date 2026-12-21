@@ -660,14 +660,15 @@ test('a direct reset establishes a new generation that stale tabs cannot overwri
   assert.equal(a.kept().state.challenges.C1.done,true);
 });
 
-test('malformed recovery history is left intact and never overwritten', () => {
+test('malformed recovery history is left intact and never overwritten, and does not block saving', () => {
   const mem=S.memoryStorage(),raw='{incomplete primary',history='{incomplete history';
   mem.setItem(S.KEY,raw);mem.setItem(S.KEY+'.unreadable',history);
   const store=S.createStore(mem),state=store.load();
-  assert.equal(store.save(state),false);
-  assert.equal(mem.getItem(S.KEY),raw);
+  assert.deepEqual(store.unreadableCopies(),[history,raw]);
+  assert.equal(store.save(state),true);
   assert.equal(mem.getItem(S.KEY+'.unreadable'),history);
   assert.deepEqual(store.unreadableCopies(),[history,raw]);
+  assert.deepEqual(S.createStore(mem).unreadableCopies(),[history,raw]);
 });
 
 // ---------------------------------------------------------------- storage that fails, then recovers
