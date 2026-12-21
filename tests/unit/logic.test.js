@@ -712,3 +712,15 @@ test('malformed recovery history is left intact and never overwritten', () => {
     assert.deepEqual(s.unreadableCopies(), ['{broken']); assert.deepEqual(Object.keys(readMain(f).challenges), ['C1']);
   });
 })();
+
+test('low-level reset signals a silent refusal of undo or primary', () => {
+  for (const blocked of [S.KEY+'.previous',S.KEY]) {
+    const m=S.memoryStorage(),old=S.defaultState(); old.settings.volume=.23;
+    m.setItem(S.KEY,JSON.stringify(old));
+    const store=S.createStore({...m,setItem(k,v){ if(k!==blocked)m.setItem(k,v); }});
+    store.load();
+    assert.equal(store.reset(),null);
+    assert.equal(m.getItem(S.KEY), JSON.stringify(old));
+    assert.equal(m.getItem(S.KEY+'.previous'),null);
+  }
+});

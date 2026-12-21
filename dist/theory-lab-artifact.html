@@ -2488,7 +2488,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         if (!writable(stored.data) || !preserveUnreadable(stored)) return false;
         if (backend.getItem(KEY) !== stored.text) return false;
         backend.setItem(KEY, text);
-        return true;
+        return backend.getItem(KEY) === text; // storage that silently drops a write has not saved
       } catch (e) {
         // Preserve the existing session-only fallback if storage becomes unavailable.
         if (persistent && text !== undefined) {
@@ -2514,8 +2514,10 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         var backup = safetyCopy(merged);
         backend.setItem(previousKey, backup);
         writtenBackup = backup;
+        if (backend.getItem(previousKey) !== backup) throw new Error('Undo copy unavailable');
         if (backend.getItem(KEY) !== stored.text) throw new Error('Progress changed while replacing it');
         backend.setItem(KEY, text);
+        if (backend.getItem(KEY) !== text) throw new Error('Replacement unconfirmed');
         activeReplacement = id;
         return true;
       } catch (e) {
@@ -2529,11 +2531,10 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         return false;
       }
     }
-    // Returns empty progress even when storage refused the reset; use replace() where the result matters (the app does).
+    // Empty progress after a confirmed reset, or null when storage refused it.
     function reset() {
       var empty = defaultState();
-      try { replace(empty, sanitize(readStored().data)); } catch (e) { /* existing data stays untouched */ }
-      return empty;
+      try { return replace(empty, sanitize(readStored().data)) ? empty : null; } catch (e) { return null; }
     }
     return {
       load: load, save: save, replace: replace, reset: reset,
