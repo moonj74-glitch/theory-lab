@@ -2546,6 +2546,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       for (var i = 0; i < notes.length; i++) {
         var next = notes.filter(function (n) { return n.after !== undefined && n.after === s.replacement && replacementOf(n.data) !== s.replacement; })[0];
         if (!next) break;
+        (s.covered = s.covered || []).push({ state: s.state, raw: s.raws[0] }); // what the reset replaces: see keepCovered()
         s.replacement = replacementOf(next.data); s.state = sanitize(next.data); s.changed = true; s.raws = [next.data];
       }
       notes.forEach(function (n) {
@@ -2602,6 +2603,24 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       var o; try { o = JSON.parse(text); } catch (e) { return null; }
       return o && isCurrent(o.data) && !damaged(o.data) ? o : null;
     }
+    /* A reset or restore that a later write covered still counts (see look()), so the record it replaces is
+       dropped. That record can hold progress stored after the reset: an older version of the game leaves no
+       notes and may write days later, while a closed tab's note is still there. That progress goes into the
+       undo copy first. If it cannot be stored there, nothing is replaced. */
+    function keepCovered(storage, stored) {
+      if (!stored.covered) return true;
+      var undo = readCopy(storage.getItem(previousKey));
+      var had = undo ? sanitize(undo.data) : null, all = had;
+      stored.covered.forEach(function (c) { all = all ? mergeStates(c.state, all) : sanitize(c.state); });
+      if (progressKey(all) === progressKey(had || defaultState())) return true; // nothing the undo copy lacks
+      if (!preservePrevious(storage)) return false;
+      if (undo) extras.set(all, undo.data);
+      var text = safetyCopy(all, stored.covered.map(function (c) { return c.raw; }));
+      storage.setItem(previousKey, text);
+      if (storage.getItem(previousKey) !== text) return false;
+      setAside = true;
+      return true;
+    }
     function unreadableCopies() {
       var storage = real || backend, copies = [];
       function add(text) { if (copies.indexOf(text) < 0) copies.push(text); }
@@ -2630,6 +2649,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         var stored = look(storage);
         if (stored.data && newerSchema(stored.data.schema)) return false;
         if (stored.replacement !== generation || !preserveMain(storage, stored)) return false;
+        if (!keepCovered(storage, stored)) throw new Error('Undo copy unavailable');
         var next = state;
         if (stored.current) {
           next = mergeStates(stored.state, state);
@@ -2663,6 +2683,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         if (stored.data && newerSchema(stored.data.schema)) return false;
         if (stored.replacement !== generation || !preserveMain(storage, stored) || !preservePrevious(storage)) return false;
         var merged = stored.current ? mergeStates(stored.state, previous) : previous;
+        (stored.covered || []).forEach(function (c) { merged = mergeStates(c.state, merged); }); // see keepCovered()
         carryExtras(merged, previous);
         var text = encode(state, id);
         oldBackup = storage.getItem(previousKey);
@@ -2774,7 +2795,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         if (!real) return false;
         try {
           var stored = look(real);
-          if (!stored.current || !stored.changed || !preserveMain(real, stored)) return false;
+          if (!stored.current || !stored.changed || !preserveMain(real, stored) || !keepCovered(real, stored)) return false;
           real.setItem(KEY, encode(stored.state, stored.replacement, stored.raws));
           return true;
         } catch (e) { return false; }

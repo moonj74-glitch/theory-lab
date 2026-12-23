@@ -179,7 +179,8 @@ test('a save that crosses a reset does not bring the old progress back', () => {
   y.challenges.R2 = done(); w.hook = () => assert.ok(a.reset()); b.save(y);
   assert.ok(disk(m).challenges.C1, 'they really crossed');
   assert.equal(ids(fresh(m)), ''); assert.equal(b.wasReplaced(), true); assert.equal(b.save(y), false); assert.equal(a.sync(), true);
-  assert.deepEqual(Object.keys(disk(m).challenges), []); assert.equal('futureField' in disk(m), false); assert.equal(ids(a.kept().state), 'C1');
+  assert.deepEqual(Object.keys(disk(m).challenges), []); assert.equal('futureField' in disk(m), false);
+  assert.equal(ids(a.kept().state), 'C1,R2', 'what the crossing save held goes into the undo copy too');
 });
 test('notes go after a few seconds; strange notes are ignored; a deleted save is not rebuilt from them', (t) => {
   let clock = Date.now(); const real = Date.now; Date.now = () => clock; t.after(() => { Date.now = real; });
@@ -210,4 +211,33 @@ for (const [tabs, runs] of [[2, +process.env.RUNS || 200], [3, (+process.env.RUN
     }
     assert.deepEqual(Object.keys(br.disk).filter((k) => k.startsWith(S.NOTE_PREFIX)), [], 'notes left, seed ' + seedNo);
   }
+});
+
+/* ---------- A note left behind, and an older version of the game ---------- */
+test('a reset note left by a closed tab never costs progress that an older version of the game stores later', () => {
+  // The older version writes the whole record, with no generation id and no note, and may do so days after the reset.
+  function scene() {
+    const m = S.memoryStorage(); seed(m);                        // C1, stored by the older version
+    const a = S.createStore(m); a.load(); assert.ok(a.reset());   // reset, then the tab closes before its note is cleared
+    assert.equal(notes(m).length, 1);
+    const later = S.defaultState(); later.challenges.R1 = done(); later.challenges.E1 = done();
+    m.setItem(K, JSON.stringify(later));                         // the older copy of the game stores new progress
+    return m;
+  }
+  let m = scene(), b = S.createStore(m), st = b.load();
+  assert.equal(ids(st), '', 'the reset still stands');
+  b.tidy();                                                      // the save is repaired from the note
+  assert.equal(ids(fresh(m)), '', 'and stands once repaired');
+  assert.equal(ids(b.kept().state), 'C1,E1,R1', 'what was stored before and after the reset is all in the undo copy');
+  assert.equal(b.tookOtherProgress(), true, 'and the player is told');
+  assert.equal(JSON.stringify(disk(m).challenges), '{}', 'the stored record is the reset one');
+
+  m = scene(); b = S.createStore(m); st = b.load();              // the same when the first thing the new visit does is save
+  st.challenges.M1 = done(); assert.equal(b.save(st), true);
+  assert.equal(ids(fresh(m)), 'M1'); assert.equal(ids(b.kept().state), 'C1,E1,R1');
+
+  m = scene(); const q = quota(m); b = S.createStore(q); st = b.load(); // no room for the undo copy: nothing is replaced
+  const before = m.getItem(K); q.full = true; b.tidy(); st.challenges.M1 = done(); assert.equal(b.save(st), false);
+  assert.equal(m.getItem(K), before, 'the older copy\'s progress is still stored');
+  q.full = false; assert.equal(b.save(st), true); assert.equal(ids(b.kept().state), 'C1,E1,R1'); assert.equal(ids(fresh(m)), 'M1');
 });
