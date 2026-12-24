@@ -34,10 +34,17 @@
     return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
+  // Screen-reader announcements. Messages sent close together are read as one, so none is lost.
+  var pendingAnnounce = []; var announceTimer = null;
   function announce(text) {
-    var live = doc.getElementById('live'); if (!live) return;
+    // Inside an open window, use that window's own live region: screen readers may skip
+    // page content outside a modal dialog.
+    var top = openModals.length ? openModals[openModals.length - 1].el.querySelector('.modal-live') : null;
+    var live = top || doc.getElementById('live'); if (!live || !text) return;
+    pendingAnnounce.push(String(text));
+    if (announceTimer) return;
     live.textContent = '';
-    setTimeout(function () { live.textContent = text; }, 30);
+    announceTimer = setTimeout(function () { announceTimer = null; live.textContent = pendingAnnounce.join(' '); pendingAnnounce = []; }, 60);
   }
 
   function toast(text, opts) {
@@ -46,7 +53,8 @@
     while (box.children.length >= 3) box.removeChild(box.firstChild); // keep at most three on screen
     var t = h('div', { class: 'toast ' + (opts.kind || ''), role: 'status' },
       opts.icon ? h('span', { class: 'toast-icon', 'aria-hidden': 'true' }, opts.icon) : null,
-      h('span', { class: 'toast-text' }, text));
+      h('span', { class: 'toast-text' }, text),
+      opts.action ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm toast-action', onclick: opts.action.onClick }, opts.action.label) : null);
     box.appendChild(t);
     setTimeout(function () { t.classList.add('out'); }, opts.ms || 3600);
     setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, (opts.ms || 3600) + 500);
@@ -75,7 +83,8 @@
       o.art ? h('div', { class: 'modal-art', html: o.art }) : null,
       h('h2', { id: titleId, class: 'modal-title' }, o.title),
       h('div', { class: 'modal-body' }, typeof o.body === 'string' ? h('p', {}, o.body) : o.body),
-      actions.length ? h('div', { class: 'modal-actions' }, actions) : null);
+      actions.length ? h('div', { class: 'modal-actions' }, actions) : null,
+      h('div', { class: 'sr-only modal-live', 'aria-live': 'polite' }));
     var wrap = h('div', { class: 'modal-wrap' }, h('div', { class: 'modal-scrim', onclick: function () { if (o.dismissible !== false) close('scrim'); } }), dialog);
     function onKey(e) {
       if (openModals[openModals.length - 1] !== api) return;
@@ -174,9 +183,14 @@
       self.paint = null;
     });
     this.el.addEventListener('pointercancel', function () { self.pending = null; self.paint = null; }); // the page scrolled instead
-    doc.addEventListener('pointerup', function () { self.paint = null; self.pending = null; });
+    this._docUp = function () { self.paint = null; self.pending = null; };
+    doc.addEventListener('pointerup', this._docUp);
     this.render();
   }
+  /** Removes the page-level listener so old grids do not linger after leaving a screen. */
+  BeatGrid.prototype.destroy = function () {
+    if (this._docUp) { doc.removeEventListener('pointerup', this._docUp); this._docUp = null; }
+  };
   BeatGrid.prototype.render = function () {
     var self = this; clear(this.el);
     var steps = T.gridSteps(this.meter);
@@ -284,6 +298,8 @@
     this.start = start; this.end = end; clear(this.el); this.keys = {};
     var whites = []; for (var m = start; m <= end; m++) if (!T.isBlack(m)) whites.push(m);
     var ww = 100 / whites.length;
+    // Phone-sized keyboards (10 white keys or fewer) get wider black keys for easier tapping.
+    var bw = whites.length <= 10 ? 0.70 : 0.62;
     this.el.style.setProperty('--white-count', whites.length);
     for (var midi = start; midi <= end; midi++) {
       (function (m) {
@@ -293,7 +309,7 @@
           ? h('span', { class: 'key-label' }, h('span', { class: 'kl-sharp' }, T.SHARP_NAMES[pc]), h('span', { class: 'kl-flat' }, T.FLAT_NAMES[pc]))
           : h('span', { class: 'key-label' }, T.SHARP_NAMES[pc] + (pc === 0 ? String(T.octaveOf(m)) : ''));
         var idx = whites.filter(function (x) { return x < m; }).length;
-        var style = black ? { left: (idx * ww - ww * 0.31) + '%', width: (ww * 0.62) + '%' } : { left: (idx * ww) + '%', width: ww + '%' };
+        var style = black ? { left: (idx * ww - ww * bw / 2) + '%', width: (ww * bw) + '%' } : { left: (idx * ww) + '%', width: ww + '%' };
         var b = h('button', {
           class: 'key ' + (black ? 'black' : 'white'), type: 'button', style: style,
           'data-midi': m, 'aria-label': T.keyLabel(pc) + ' ' + T.octaveOf(m)
@@ -335,6 +351,7 @@
     ['pointerup', 'pointercancel'].forEach(function (ev) { self.el.addEventListener(ev, function (e) {
       var k = self.keys[self.sliding[e.pointerId]]; if (k) k.classList.remove('down'); end(e);
     }); });
+    this._glideUp = end;
     doc.addEventListener('pointerup', end);
   };
   Keyboard.prototype.setLabels = function (on) { this.labels = on; this.el.classList.toggle('no-labels', !on); };
@@ -387,7 +404,10 @@
     b.classList.remove('flash-' + cls); void b.offsetWidth; b.classList.add('flash-' + cls);
     setTimeout(function () { b.classList.remove('flash-' + cls); }, 700);
   };
-  Keyboard.prototype.destroy = function () { var self = this; keyboards = keyboards.filter(function (k) { return k !== self; }); };
+  Keyboard.prototype.destroy = function () {
+    var self = this; keyboards = keyboards.filter(function (k) { return k !== self; });
+    if (this._glideUp) { doc.removeEventListener('pointerup', this._glideUp); this._glideUp = null; }
+  };
 
   /** Responsive keyboard range: narrower on phones in portrait. */
   function keyboardRange() {
@@ -461,9 +481,16 @@
       var pct = Math.min(100, st.total / st.capacity * 100);
       var beaker = h('div', {
         class: 'beaker state-' + st.state + (mi === self.active ? ' active' : ''), 'data-measure': mi,
-        onclick: function () { self.active = mi; self.render(); }
+        onclick: function (e) {
+          var fromHead = !!(e && e.target && e.target.closest && e.target.closest('.beaker-head'));
+          self.active = mi; self.render();
+          if (fromHead) { var hb = self.el.querySelectorAll('.beaker-head')[mi]; if (hb) hb.focus(); } // keep keyboard focus
+        }
       },
-        h('div', { class: 'beaker-head' },
+        // A real button, so keyboard and screen-reader users can pick the measure to fill.
+        // Its click bubbles to the beaker, which makes this measure the active one.
+        h('button', { type: 'button', class: 'beaker-head', 'aria-pressed': mi === self.active ? 'true' : 'false',
+          'aria-label': 'Measure ' + (mi + 1) + (mi === self.active ? ' (active)' : '') + ', ' + T.formatBeats(st.total) + ' of ' + st.capacity + ' beats' },
           h('span', { class: 'beaker-title' }, 'Measure ' + (mi + 1)),
           h('span', { class: 'beaker-count' }, T.formatBeats(st.total) + ' / ' + st.capacity + ' beats')),
         track,

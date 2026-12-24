@@ -12,6 +12,11 @@ const OUT = path.join(OUT_DIR, 'theory-lab.html');
 let html = fs.readFileSync(SRC, 'utf8');
 // The offline/install package only works when hosted; single-file builds leave it out.
 html = html.replace(/\s*<!-- pwa:start -->[\s\S]*?<!-- pwa:end -->/g, '');
+// The hosted page allows only its own files (Content-Security-Policy 'self'). In one file everything is inline, so that
+// rule would block the whole game; this one allows what is inside the file and nothing from anywhere else.
+const CSP = /<meta http-equiv="Content-Security-Policy" content="[^"]*">/;
+if (!CSP.test(html)) throw new Error('index.html has no Content-Security-Policy');
+html = html.replace(CSP, '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; object-src \'none\'; base-uri \'none\'">');
 let css = 0; let js = 0;
 
 html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (m, href) => {
@@ -37,6 +42,7 @@ console.log('Built ' + path.relative(ROOT, OUT) + ' (' + css + ' stylesheet, ' +
 const head = /<head>([\s\S]*?)<\/head>/.exec(html)[1]
   .replace(/\s*<meta charset="utf-8">/, '')
   .replace(/\s*<meta name="viewport"[^>]*>/, '')
+  .replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/, '') // the viewer sets its own
   .replace(/\s*<link rel="icon"[^>]*>/, '')
   .replace('<title>Theory Lab</title>', '<title>Theory Lab</title>\n  <meta name="claude:viewport-fit-sides" content="cover">');
 const body = /<body>([\s\S]*?)<\/body>/.exec(html)[1];

@@ -35,9 +35,16 @@
     var prev = C.byLab(c.lab)[c.n - 2];
     return record(state, prev.id).done;
   }
-  /** First unfinished, unlocked challenge — used for the hub's "Continue" button. */
-  function nextSuggestion(state) {
+  /** First unfinished, unlocked challenge — used for the hub's "Continue" button.
+   *  With `preferLab` (the lab of the challenge finished last), the next unfinished challenge in
+   *  that lab comes first, so Continue keeps the player where they were. Otherwise, or once that
+   *  lab is finished, it rotates across the labs as before. */
+  function nextSuggestion(state, preferLab) {
     var labs = LAB_IDS;
+    if (preferLab && labs.indexOf(preferLab) >= 0) {
+      var own = C.byLab(preferLab).filter(function (c) { return !record(state, c.id).done && isUnlocked(state, c.id); })[0];
+      if (own) return own;
+    }
     for (var round = 1; round <= C.LIST.length; round++) {
       for (var i = 0; i < labs.length; i++) {
         var c = C.byLab(labs[i])[round - 1];
@@ -101,7 +108,7 @@
       test: function (s) { return C.LIST.some(function (c) { return starsFor(s, c.id) === 3; }); } },
     { id: 'stars-half', icon: '⭐', title: 'Star Collector', text: 'Earn ' + Math.ceil(MAX_STARS / 2) + ' stars.',
       test: function (s) { return totalStars(s) >= Math.ceil(MAX_STARS / 2); } },
-    { id: 'stars-max', icon: '🏆', title: 'Lab Director', text: 'Earn all ' + MAX_STARS + ' stars.',
+    { id: 'stars-max', icon: '🏆', title: 'Lab Legend', text: 'Earn all ' + MAX_STARS + ' stars.',
       test: function (s) { return totalStars(s) >= MAX_STARS; } },
     { id: 'mad-scientist', icon: '🧪', title: 'Mad Scientist', text: 'Play 100 notes in the Sandbox.',
       test: function (s) { return s.stats.sandboxNotes >= 100; } },

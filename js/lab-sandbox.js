@@ -43,6 +43,7 @@
       onToggle: function (row, step, on) { if (on && !transport.playing) audio.drum(row, { kit: sb.kit }); save(); },
       onAudition: function (row) { audio.drum(row, { kit: sb.kit }); }
     });
+    ctx.onCleanup(function () { grid.destroy(); });
     var playBtn = h('button', { type: 'button', class: 'btn btn-primary btn-play', 'data-action': 'play', onclick: togglePlay }, '▶ Play');
     var tempo = TL.labs.rhythm.tempoControl(sb.tempo, 60, 180, function (v) { transport.tempo = v; ctx.setBeatSpeed(60 / v); save(); });
     var seg = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Beat grid time signature' });
@@ -74,7 +75,7 @@
         onStep: function (step, time) { C.GRID_ROWS.forEach(function (row) { if (grid.pattern[row.id][step]) audio.drum(row.id, { time: time, kit: sb.kit }); }); },
         onVisual: function (step) { grid.setPlayhead(step); if (step % 2 === 0) ctx.beat(); },
         onLoop: function () { game.stat('sandboxLoops', 1); },
-        onStop: function () { grid.setPlayhead(-1); playBtn.textContent = '▶ Play'; ctx.setPlaying(false); updateFloat(); }
+        onStop: function (reason) { grid.setPlayhead(-1); playBtn.textContent = '▶ Play'; ctx.setPlaying(false); updateFloat(); if (reason === 'hidden') pausedAway = true; }
       });
       playBtn.textContent = '■ Stop'; ctx.setPlaying(true); updateFloat();
     }
@@ -105,7 +106,7 @@
         if (id.kind === 'triad') {
           game.chordFound(id.name, id.quality);
           readName.textContent = id.name;
-          readSub.textContent = id.spelled.join(' - ') + ': ' + (id.quality === 'major' ? 'bright' : id.quality === 'minor' ? 'dark' : id.mood) + '.';
+          readSub.textContent = id.spelled.map(T.displayName).join(' - ') + ': ' + (id.quality === 'major' ? 'bright' : id.quality === 'minor' ? 'dark' : id.mood) + '.';
           setTimeout(function () { audio.playChord(sel, { arpeggio: true, spread: 0.06, instrument: sb.instrument }); }, 120);
         } else if (id.kind === 'interval') { readName.textContent = id.name; readSub.textContent = T.halfSteps(id.semitones) + ' apart.'; }
         else if (id.kind === 'note') { readName.textContent = T.keyLabel(id.pc) + T.octaveOf(id.midi); readSub.textContent = 'Add notes to build a chord.'; }
@@ -120,6 +121,7 @@
       ctx.guide.say(on ? 'Chord mode on: tapped keys stay lit. Stack three and I will name the chord.' : 'Chord mode off: keys play and let go.', 'happy');
     });
     var labels = TL.labs.chord.toggle('Key labels', state.settings.labels, function (on) { kb.setLabels(on); game.setSetting('labels', on); });
+    game.onSetting(function (k, v) { if (k === 'labels') { kb.setLabels(v); labels.set(v); } });
     // ---- Chord pads: the six chords of a key, one tap each
     var PAD_KEYS = { C: 0, G: 7, F: 5, D: 2 };
     var padsBox = h('div', { class: 'pads-box' });
@@ -197,7 +199,19 @@
       io = new IntersectionObserver(function (entries) { playVisible = entries[0].isIntersecting; updateFloat(); });
       io.observe(playBtn);
     }
-    ctx.onCleanup(function () { transport.stop(); timeline.stop(); save(); if (io) io.disconnect(); if (floatBtn.parentNode) floatBtn.parentNode.removeChild(floatBtn); });
+    // The beat stops while the tab is hidden (background timers stutter). On return, say so and offer Resume.
+    var pausedAway = false; var alive = true;
+    function onVisible() {
+      if (root.document.visibilityState === 'hidden' || !pausedAway) return;
+      pausedAway = false;
+      ui.toast('Your beat paused while you were away.', { icon: '\u23F8', ms: 7000, action: { label: 'Resume', onClick: function (e) {
+        var t = e && e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest('.toast') : null;
+        if (t && t.parentNode) t.parentNode.removeChild(t);
+        if (alive && !transport.playing) togglePlay();
+      } } });
+    }
+    root.document.addEventListener('visibilitychange', onVisible);
+    ctx.onCleanup(function () { alive = false; root.document.removeEventListener('visibilitychange', onVisible); transport.stop(); timeline.stop(); save(); if (io) io.disconnect(); if (floatBtn.parentNode) floatBtn.parentNode.removeChild(floatBtn); });
     ctx.guide.say('Free experiment time: no goals, no wrong answers. Loop a beat, then play over it on the keyboard. Every change is instant.', 'cheer');
     ctx.debug = { grid: grid, transport: transport, kb: kb, builder: builder };
   }

@@ -144,6 +144,7 @@
     var c = ctx.challenge; var game = ctx.game; var audio = ctx.audio;
     var rounds = C.keySigRounds(ctx.rng); var round = 0; var phase = 'find'; var found = [];
     var allFirst = true; var misses = 0; var done = false;
+    var hinted = false; // a glowing hint was shown in this round
     var st = chord.station(ctx, {
       mode: 'play',
       onPress: function (m) {
@@ -160,6 +161,7 @@
           else {
             st.kb.flash(m, 'oops'); misses++;
             if (misses >= 2) {
+              hinted = true;
               var next = C.sigAccidentals(sig).filter(function (a) { return found.indexOf(a.pc) < 0; })[0];
               st.kb.setMarks(keyMarks([keyFor(st.kb, next.pc, m)], 'hint'));
             }
@@ -171,12 +173,12 @@
         if (!res.correct) {
           allFirst = false; misses++;
           st.kb.flash(m, 'oops');
-          if (misses >= 2) st.kb.setMarks(keyMarks([keyFor(st.kb, sig.pc, m)], 'hint'));
+          if (misses >= 2) { hinted = true; st.kb.setMarks(keyMarks([keyFor(st.kb, sig.pc, m)], 'hint')); }
           ctx.guide.say(res.message + (misses >= 2 ? ' Home is glowing.' : ''), 'think');
           return;
         }
         misses = 0; st.kb.setMarks({}); st.kb.flash(m, 'good'); audio.sfx('good');
-        if (sig.count >= 3) game.bonus(c.id, 1);
+        if (sig.count >= 3 && !hinted) game.bonus(c.id, 1);
         var base = 60 + sig.pc; if (base > 66) base -= 12;
         ctx.later(function () { playSeq(audio, C.scaleNotes(base, 'major'), 0.22); }, 300);
         round++;
@@ -187,7 +189,7 @@
           game.complete(c.id);
           return;
         }
-        phase = 'find'; found = []; render();
+        phase = 'find'; found = []; hinted = false; render();
         ctx.guide.say(res.message + ' Next: ' + C.sigWords(rounds[round]) + '. Play the notes it changes.', 'excited');
       }
     });

@@ -262,6 +262,7 @@
       out += '<ellipse class="staff-note ' + (p.n.cls || '') + '" cx="' + x + '" cy="' + y + '" rx="6.6" ry="4.9" transform="rotate(-20 ' + x + ' ' + y + ')"/>';
     });
     var label = 'Staff showing ' + (placed.length ? placed.map(function (p) { return p.n.name + T.octaveOf(p.n.midi); }).join(', ') : 'no notes');
+    if (sig && sig.count) label += ', key signature ' + sig.count + ' ' + sig.type + (sig.count > 1 ? 's' : '');
     return svg('0 0 ' + W + ' ' + H, out, 'staff', label);
   }
 

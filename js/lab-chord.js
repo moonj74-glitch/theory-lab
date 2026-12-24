@@ -29,6 +29,8 @@
       tools,
       h('p', { class: 'hint kb-hint' }, 'Computer keys: A W S E D F T G Y H U J K play C4 up to C5.')));
     ctx.onCleanup(function () { kb.destroy(); });
+    // Settings applies key labels live, so the round is not restarted.
+    game.onSetting(function (k, v) { if (k === 'labels') { kb.setLabels(v); labelsBtn.set(v); } });
 
     function showNotes(midis, title, sub) {
       var spelled = T.spellNotes(midis);
@@ -48,7 +50,7 @@
       if (id.kind === 'interval') return { title: id.name, sub: T.noteName(id.low) + ' to ' + T.noteName(id.high) + ': ' + T.halfSteps(id.semitones) + '.', id: id };
       if (id.kind === 'triad') {
         var pos = id.inversion === 0 ? 'root position' : id.inversion === 1 ? '1st inversion' : '2nd inversion';
-        return { title: id.name, sub: id.spelled.join(' - ') + ' (' + pos + ')', id: id };
+        return { title: id.name, sub: id.spelled.map(T.displayName).join(' - ') + ' (' + pos + ')', id: id };
       }
       return { title: 'Note cluster', sub: id.pcs.length + ' different notes.', id: id };
     }
@@ -137,11 +139,14 @@
     var rounds = C.intervalRounds(ctx.rng, [60, 62, 64, 65, 67].filter(function (r) { return r + 12 <= kbEnd; }));
     var idx = 0; var done = false;
     var counterOn = game.settings().counter;
+    var counterUsed = false; // the bonus needs the whole ladder done with the counter off
     var counter;
     var st = station(ctx, {
       mode: 'play',
       tools: function () {
-        counter = toggle('Half-step counter', counterOn, function (on) { counterOn = on; game.setSetting('counter', on); setRound(); });
+        counter = toggle('Half-step counter', counterOn, function (on) { counterOn = on; game.setSetting('counter', on);
+          if (!on && idx === 0) counterUsed = false; // off before the first interval is built: the whole ladder is still ahead
+          setRound(); });
         var hear = h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: function () { var r = rounds[Math.min(idx, rounds.length - 1)]; audio.playNote(r.root, {}); audio.playNote(r.root + r.semitones, { time: audio.now() + 0.6 }); } }, '▶ Hear the target');
         return [counter.el, hear];
       },
@@ -157,16 +162,17 @@
         if (res.correct) {
           st.kb.flash(m, 'good');
           audio.playNote(r.root, { time: audio.now() + 0.35, duration: 0.8 }); audio.playNote(m, { time: audio.now() + 0.35, duration: 0.8 });
-          if (!counterOn) game.bonus(c.id, 1);
+          if (counterOn) counterUsed = true;
           idx++;
           if (idx >= rounds.length) {
             done = true; st.kb.setMarks({}); st.kb.setBadges({});
             renderTask();
+            if (!counterUsed) game.bonus(c.id, 1);
             ctx.guide.say(res.message + ' Five intervals measured. Those distances are the building blocks of every chord.', 'cheer');
             game.complete(c.id);
           } else {
             ctx.guide.say(res.message + ' Next: ' + T.intervalName(rounds[idx].semitones).toLowerCase() + ' above ' + T.noteName(rounds[idx].root) + '.', 'excited');
-            setTimeout(setRound, 450);
+            ctx.later(setRound, 450);
           }
         } else {
           st.kb.flash(m, 'oops');
@@ -179,6 +185,7 @@
     var misses = 0;
     function setRound() {
       misses = 0;
+      if (counterOn && idx < rounds.length) counterUsed = true;
       renderTask();
       if (idx >= rounds.length) return;
       var r = rounds[idx]; var marks = {}; marks[r.root] = 'root';
@@ -314,7 +321,7 @@
         audio.drum('kick', { time: t + i * dur }); audio.drum('hat', { time: t + i * dur + dur / 2 });
       });
       var cards = st.task.querySelectorAll('.order');
-      served.forEach(function (s, i) { setTimeout(function () { if (cards[i]) { cards[i].classList.add('glow'); setTimeout(function () { cards[i].classList.remove('glow'); }, dur * 900); } }, (0.9 + i * dur) * 1000); });
+      served.forEach(function (s, i) { ctx.later(function () { if (cards[i]) { cards[i].classList.add('glow'); ctx.later(function () { cards[i].classList.remove('glow'); }, dur * 900); } }, (0.9 + i * dur) * 1000); });
       ctx.later(function () { game.complete(c.id); }, (0.9 + served.length * dur) * 1000 + 200);
     }
     function renderTask() {

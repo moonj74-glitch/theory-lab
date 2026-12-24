@@ -1,7 +1,7 @@
 {
   "name": "Theory Lab",
   "short_name": "Theory Lab",
-  "description": "Learn music theory by experimenting with rhythm, chords and ear training.",
+  "description": "Theory Lab: learn music theory by experimenting with rhythm, chords, ear training and melody.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

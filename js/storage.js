@@ -9,7 +9,7 @@
 
   var KEY = 'theoryLab.save.v1';
   var SCHEMA = 1;
-  var GAME_VERSION = '1.2.0';
+  var GAME_VERSION = '1.2.4';
   var METERS = ['2/4', '3/4', '4/4'];
   var INSTRUMENTS = ['keys', 'bell', 'synth', 'pad', 'organ'];
   var KITS = ['lab', 'junk', 'boom', 'hand'];

@@ -121,16 +121,26 @@
     this.log.push(ev);
     if (this.log.length > 120) this.log.shift();
   };
+  // Voice cap: only voices that have already started may be stolen, so sounds scheduled for
+  // later (a reward playback, a song) are never cut before they begin. A much higher hard cap
+  // still protects slow devices from runaway scheduling.
+  var VOICE_CAP = 48; var HARD_CAP = 160;
   P._track = function (voice) {
     var now = this.ctx.currentTime;
     this.voices = this.voices.filter(function (v) { return v.end > now; });
     this.voices.push(voice);
-    if (this.voices.length > 48) { var old = this.voices.shift(); old.stop(); }
+    if (this.voices.length > VOICE_CAP) {
+      var idx = -1;
+      for (var i = 0; i < this.voices.length - 1; i++) { if (this.voices[i].start <= now) { idx = i; break; } }
+      if (idx < 0 && this.voices.length > HARD_CAP) idx = 0;
+      if (idx >= 0) { var old = this.voices.splice(idx, 1)[0]; old.stop(); }
+    }
     return voice;
   };
-  P._makeVoice = function (sources, gain, end) {
+  P._makeVoice = function (sources, gain, end, start) {
     var ctx = this.ctx;
     return {
+      start: start === undefined ? ctx.currentTime : start,
       end: end,
       stop: function () {
         var t = ctx.currentTime;
@@ -204,7 +214,7 @@
       sources.push(hn);
     }
     sources[0].onended = function () { try { out.disconnect(); } catch (e) { /* ignore */ } };
-    return this._track(this._makeVoice(sources, g, end));
+    return this._track(this._makeVoice(sources, g, end, t));
   };
 
   P.playChord = function (midis, opts) {
@@ -286,7 +296,7 @@
     var t = Math.max(this.ctx.currentTime, opts.time || this.ctx.currentTime);
     var parts = fn(this, t);
     var srcs = parts.map(function (p) { return p.src; });
-    return this._track(this._makeVoice(srcs, parts[0].gain, t + 1.2));
+    return this._track(this._makeVoice(srcs, parts[0].gain, t + 1.2, t));
   };
 
   P.click = function (opts) {
@@ -295,7 +305,7 @@
     if (!this.canPlay()) { this.stats.skipped++; return null; }
     var t = Math.max(this.ctx.currentTime, opts.time || this.ctx.currentTime);
     var p = this._tone(t, 'sine', opts.accent ? 1760 : 1180, null, 0, opts.accent ? 0.28 : 0.16, 0.04);
-    return this._track(this._makeVoice([p.src], p.gain, t + 0.1));
+    return this._track(this._makeVoice([p.src], p.gain, t + 0.1, t));
   };
 
   /** Little musical signals. */
@@ -341,13 +351,18 @@
 
   // --------------------------------------------------------------- Transport
   /** Loops a step sequence with sample-accurate audio scheduling and rAF visuals. */
+  var running = []; // transports currently looping, so a hidden tab can stop them all
   function Transport(engine) {
     this.engine = engine; this.tempo = 100; this.playing = false;
     this.timer = null; this.raf = null; this.queue = []; this.loops = 0;
   }
+  /** Stops every looping transport (used when the tab is hidden: background timers are
+   *  throttled, so a loop would stutter and reset instead of keeping time). */
+  Transport.stopAll = function (reason) { running.slice().forEach(function (t) { t.stop(reason); }); };
   Transport.prototype.start = function (opts) {
     this.stop();
     this.opts = opts; this.playing = true; this.step = 0; this.loops = 0;
+    if (running.indexOf(this) < 0) running.push(this);
     this.clock = this.engine.clockId();
     this.nextTime = this.engine.now() + 0.08;
     var self = this;
@@ -386,13 +401,15 @@
       if (!this.playing) return;
     }
   };
-  Transport.prototype.stop = function () {
+  /** `reason` (for example 'hidden') is passed on to the loop's onStop handler. */
+  Transport.prototype.stop = function (reason) {
     var was = this.playing;
     this.playing = false;
+    var ri = running.indexOf(this); if (ri >= 0) running.splice(ri, 1);
     if (this.timer) clearInterval(this.timer);
     if (this.raf) cancelAnimationFrame(this.raf);
     this.timer = null; this.raf = null; this.queue = [];
-    if (was && this.opts && this.opts.onStop) { try { this.opts.onStop(); } catch (e) { /* ignore */ } }
+    if (was && this.opts && this.opts.onStop) { try { this.opts.onStop(reason); } catch (e) { /* ignore */ } }
   };
 
   // ---------------------------------------------------------------- Timeline

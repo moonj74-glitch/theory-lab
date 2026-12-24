@@ -54,6 +54,7 @@
       onToggle: function (row, step, on) { if (on && !transport.playing) audio.drum(row, { kit: 'lab' }); evaluate(); },
       onAudition: function (row) { audio.drum(row, { kit: 'lab' }); }
     });
+    ctx.onCleanup(function () { grid.destroy(); });
     var playBtn = h('button', { type: 'button', class: 'btn btn-primary btn-play', 'data-action': 'play', onclick: togglePlay }, '▶ Play');
     var tempo = tempoControl(96, 60, 160, function (v) { transport.tempo = v; ctx.setBeatSpeed(60 / v); });
     var clearBtn = h('button', { type: 'button', class: 'btn btn-ghost', onclick: function () { grid.setPattern(C.emptyPattern(T.gridSteps(c.meter))); evaluate(); } }, 'Clear');
@@ -174,6 +175,7 @@
       onToggle: function (row, step, on) { if (on && !transport.playing) audio.drum(row, { kit: 'lab' }); },
       onAudition: function (row) { audio.drum(row, { kit: 'lab' }); }
     });
+    ctx.onCleanup(function () { grid.destroy(); });
     var task = h('div', { class: 'task' });
     var hearBtn = h('button', { type: 'button', class: 'btn btn-primary btn-play', 'data-action': 'hear', onclick: function () { play('target'); } }, '▶ Hear the beat');
     var mineBtn = h('button', { type: 'button', class: 'btn btn-ghost', 'data-action': 'mine', onclick: function () { play('mine'); } }, '▶ Play mine');
@@ -275,7 +277,17 @@
       }
     }
     root.document.addEventListener('keydown', onKey);
-    ctx.onCleanup(function () { root.document.removeEventListener('keydown', onKey); timeline.stop(); });
+    // A hidden tab pauses the visuals but not the clicks, so a run would be judged with no taps.
+    // Hiding the tab cancels the listen or run instead; Go starts it again from the count-in.
+    function onHide() {
+      if (root.document.visibilityState !== 'hidden' || phase === 'idle') return;
+      timeline.stop();
+      phase = 'idle'; taps = []; countEl.textContent = ''; ctx.setPlaying(false);
+      renderStrip(null);
+      ctx.guide.say('Paused while you were away. Press Go to restart the run, or Listen to hear it again.', 'think');
+    }
+    root.document.addEventListener('visibilitychange', onHide);
+    ctx.onCleanup(function () { root.document.removeEventListener('keydown', onKey); root.document.removeEventListener('visibilitychange', onHide); timeline.stop(); });
     ctx.stage.appendChild(h('div', { class: 'panel' },
       task,
       h('div', { class: 'transport' }, listenBtn, goBtn, tempo.el, nextBtn),

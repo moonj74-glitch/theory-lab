@@ -211,7 +211,9 @@
     var pos = -1; var score = 0;
     var cfg = daily ? null : CONFIGS[c.tool];
     var round = null; var answered = false; var revealed = false;
-    var visualOn = game.settings().visual || !audio.canPlay();
+    // Sound counts as off when the engine cannot play or the top-bar speaker is muted.
+    function soundOff() { return !audio.canPlay() || (game.isMuted ? game.isMuted() : false); }
+    var visualOn = game.settings().visual || soundOff();
 
     var dots = h('div', { class: 'ear-dots', 'aria-hidden': 'true' });
     var count = h('div', { class: 'ear-count' });
@@ -224,7 +226,22 @@
       visualOn = on; game.setSetting('visual', on); renderViz();
       ctx.guide.say(on ? 'Visual mode is on. Each puzzle shows a picture of the sound, so you can answer by sight as well as by ear.' : 'Visual mode is off. You will see the picture after you answer.', 'happy');
     });
-    var noAudio = audio.canPlay() ? null : h('p', { class: 'notice' }, 'Sound is off right now, so visual mode is on. Turn sound on from the top bar any time.');
+    var noAudio = h('p', { class: 'notice' });
+    function updateNotice() {
+      var off = soundOff();
+      noAudio.hidden = !(off && visualOn);
+      noAudio.textContent = off && audio.canPlay()
+        ? 'Sound is muted, so visual mode is on. Unmute from the top bar any time.'
+        : 'Sound is off right now, so visual mode is on. Turn sound on from the top bar any time.';
+    }
+    updateNotice();
+    // Settings and the top-bar mute apply live, without restarting the round.
+    game.onSetting(function (k, v) {
+      if (k === 'visual') visualOn = !!v;
+      else if (k === 'muted') visualOn = v ? true : (game.settings().visual || soundOff());
+      else return;
+      visualToggle.set(visualOn); updateNotice(); renderViz();
+    });
     var panel = h('div', { class: 'panel ear-panel' },
       h('div', { class: 'ear-progress' }, count, dots),
       noAudio,
@@ -343,15 +360,18 @@
       else if (s.correct > 0 || s.streak > 0) ctx.guide.say(cfg.question(round), 'happy');
     }
     function finishDaily() {
-      var rec = game.dailyDone(daily.key, score);
+      // Practice runs never change today's score, the streak or the best score.
+      var rec = daily.practice ? game.state().daily : game.dailyDone(daily.key, score);
       ui.clear(panel);
       panel.appendChild(h('div', { class: 'daily-result' },
-        h('h2', {}, 'Today’s score: ' + score + ' of ' + plan.length),
+        h('h2', {}, (daily.practice ? 'Practice score: ' : 'Today’s score: ') + score + ' of ' + plan.length),
         h('div', { class: 'ear-dots big', 'aria-hidden': 'true' }, plan.map(function (p) { return h('span', { class: 'dot ' + (p.right ? 'on' : 'miss') }); })),
         h('ul', { class: 'records' },
           h('li', {}, 'Day streak: ', h('strong', {}, rec.streak + (rec.streak === 1 ? ' day' : ' days'))),
           h('li', {}, 'Best daily score: ', h('strong', {}, rec.bestScore + ' of 6'))),
-        h('p', { class: 'muted' }, 'A new set of puzzles arrives tomorrow. Playing again today is practice; your streak only counts once a day.'),
+        h('p', { class: 'muted' }, daily.practice
+          ? 'Practice runs use fresh puzzles and do not change today’s score. A new daily set arrives tomorrow.'
+          : 'A new set of puzzles arrives tomorrow. Playing again today is practice; your streak only counts once a day.'),
         h('div', { class: 'modal-actions' },
           h('button', { type: 'button', class: 'btn btn-primary', id: 'daily-again', onclick: function () { TL.app.route(); } }, 'Practice again'),
           h('a', { class: 'btn btn-ghost', href: '#hub' }, 'Back to the lab'))));
@@ -366,14 +386,18 @@
 
   var DAILY_NAMES = { pitch: 'High or low', mood: 'Bright or dark', intervalEar: 'Interval', diff: 'Spot the difference', rhythmMatch: 'Rhythm match', homeBase: 'Home base', staffName: 'Staff reading' };
   /** Today's six puzzles: six different types, mid difficulty, the same for everyone on a date. */
-  function dailyPlan(key) {
-    var rng = T.makeRng(TL.progress.daySeed(key));
+  function dailyPlan(key, seed) {
+    var rng = T.makeRng(seed === undefined ? TL.progress.daySeed(key) : seed);
     var mid = { pitch: { level: 3, correct: 3 }, mood: { correct: 3 }, intervalEar: { correct: 3 }, diff: { level: 1 }, rhythmMatch: { correct: 2 }, homeBase: { correct: 4 } };
     return T.shuffle(rng, Object.keys(DAILY_NAMES)).slice(0, 6).map(function (type) {
       return { type: type, round: CONFIGS[type].make(rng, Object.assign({ correct: 0, level: 0, streak: 0 }, mid[type])), right: false };
     });
   }
-  function mountDaily(ctx, key) { return mount(ctx, { key: key, plan: dailyPlan(key) }); }
+  /** practice: today's run is already scored, so this run gets fresh puzzles and is not recorded. */
+  function mountDaily(ctx, key, practice) {
+    var seed = practice ? ((TL.progress.daySeed(key) ^ Date.now()) >>> 0) : undefined;
+    return mount(ctx, { key: key, plan: dailyPlan(key, seed), practice: !!practice });
+  }
 
   TL.labs = TL.labs || {};
   TL.labs.ear = { mount: function (ctx) { return mount(ctx); }, mountDaily: mountDaily, dailyPlan: dailyPlan, CONFIGS: CONFIGS };

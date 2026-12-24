@@ -55,6 +55,11 @@
     if (diff > 6) diff -= 12;
     return LETTERS[l] + accidental(diff);
   }
+  /** Readout text for a spelled name: a double sharp reads "C double-sharp" instead of "C♯♯"
+   *  (the 𝄪 symbol is missing from many phone fonts). Spelling itself is unchanged. */
+  function displayName(spelled) {
+    return String(spelled).replace(SHARP + SHARP, ' double-sharp').replace(FLAT + FLAT, ' double-flat');
+  }
   /** How many sharps/flats a spelled name carries (+ sharps, - flats). */
   function accidentalOffset(spelled) {
     var n = 0;
@@ -212,7 +217,7 @@
     if (half) return (whole ? String(whole) : '') + '½';
     return String(Math.round(b * 100) / 100);
   }
-  function beatsWord(b) { return formatBeats(b) + (b === 1 ? ' beat' : ' beats'); }
+  function beatsWord(b) { return formatBeats(b) + (b > 0 && b <= 1 ? ' beat' : ' beats'); }
   /** Greedy suggestion of note values that would fill `remaining` beats. */
   function suggestFill(remaining) {
     var out = []; var left = remaining;
@@ -263,7 +268,7 @@
     SHARP: SHARP, FLAT: FLAT, LETTERS: LETTERS, SHARP_NAMES: SHARP_NAMES, FLAT_NAMES: FLAT_NAMES,
     mod12: mod12, pitchClass: pitchClass, octaveOf: octaveOf, isBlack: isBlack, midiToFreq: midiToFreq,
     pcName: pcName, noteName: noteName, keyLabel: keyLabel, parsePc: parsePc, spellWithLetter: spellWithLetter,
-    staffStep: staffStep, accidentalOffset: accidentalOffset,
+    staffStep: staffStep, accidentalOffset: accidentalOffset, displayName: displayName,
     INTERVALS: INTERVALS, intervalName: intervalName, halfSteps: halfSteps,
     QUALITIES: QUALITIES, rootName: rootName, chordName: chordName, triadPcs: triadPcs, spellTriad: spellTriad,
     identify: identify, spellNotes: spellNotes, uniqueSorted: uniqueSorted,

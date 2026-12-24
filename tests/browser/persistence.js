@@ -135,6 +135,24 @@ const room = (p, yes) => p.evaluate((y) => { window.__full = !y; if (y) localSto
       await ctx.setOffline(true); await p.reload(); assert.equal(await p.evaluate(() => typeof TL.app.store.atRisk), 'function'); await ctx.close();
     });
     root = ROOT;
+    // The December 14 repairs, joined with the later save repairs (1.2.4).
+    await check('an unreadable save: the notice opens the exact text at once', async () => {
+      const { ctx, pages: [p] } = await start({ raw: '{"schema":1,"cut' });
+      await toast(p, /could not be read/); await p.click('.toast-action');
+      await p.waitForFunction(() => [...document.querySelectorAll('.modal, [role="dialog"]')].some((m) => (m.textContent + [...m.querySelectorAll('textarea')].map((x) => x.value).join('')).includes('{"schema":1,"cut')), null, { timeout: 6000 });
+      await ctx.close();
+    });
+    await check('a new win in one tab shows on the other tab\'s hub without a reload, and is not celebrated twice', async () => {
+      const { ctx, pages: [a, b] } = await start({ tabs: 2 }); const stars = () => b.evaluate(() => document.querySelector('.topbar, header').textContent.replace(/\s+/g, ' '));
+      await b.evaluate(() => { document.querySelectorAll('#toasts > *').forEach((x) => x.remove()); }); const before = await stars();
+      await complete(a, 'C1'); await b.waitForFunction((x) => document.querySelector('.topbar, header').textContent.replace(/\s+/g, ' ') !== x, before, { timeout: 6000 });
+      assert.equal(await b.evaluate(() => [...document.querySelectorAll('#toasts > *')].filter((x) => /unlock/i.test(x.textContent)).length), 0); await ctx.close();
+    });
+    await check('a new player whose device asks for less motion starts with Reduce motion on, and can turn it off', async () => {
+      const ctx = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block' }); const p = await ctx.newPage(); await enter(p);
+      assert.equal(await p.evaluate(() => TL.app.state().settings.calm), true); await p.evaluate(() => { TL.app.game.setSetting('calm', false); TL.app.store.save(TL.app.state()); });
+      await enter(p); assert.equal(await p.evaluate(() => TL.app.state().settings.calm), false); await ctx.close();
+    });
     await check('no page errors', async () => assert.deepEqual(errors, []));
     console.log(failed.length ? 'FAILED ' + failed.length + ': ' + failed.join(' | ') : 'ALL ' + passed + ' PASS');
   } finally { await browser.close(); server.close(); }

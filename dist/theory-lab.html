@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#221d58">
   <meta name="description" content="Theory Lab: learn music theory by experimenting with rhythm, chords, ear training and melody.">
@@ -62,6 +63,7 @@ button { cursor: pointer; }
 :focus { outline: none; }
 :focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; border-radius: 10px; }
 h1:focus, h2:focus { outline: none; }
+.noscript-msg { padding: 24px; color: #fff; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .muted { color: var(--ink-soft); }
 .small { font-size: .88rem; }
@@ -115,8 +117,9 @@ main#view { max-width: 1120px; margin: 0 auto; padding: 18px max(16px, env(safe-
 /* ---------- panels & common ---------- */
 .panel { background: var(--paper); color: var(--ink); border-radius: var(--radius); padding: 16px; margin: 0 0 16px; box-shadow: var(--shadow); border: 2.5px solid var(--ink); }
 .panel-title { font-size: 1.15rem; margin-bottom: 10px; }
-.mini-label { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 800; color: var(--ink-soft); }
+.mini-label { display: block; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 800; color: var(--ink-soft); }
 .hint { color: var(--ink-soft); font-size: .9rem; margin: 10px 0 0; }
+.hint.on-dark { color: rgba(255,255,255,.85); } /* hint text placed on the dark page background */
 .notice { background: #fff2c9; color: var(--ink); border: 2px solid #e0b84c; border-radius: 12px; padding: 10px 12px; }
 .back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: none; opacity: .9; }
 .back:hover { text-decoration: underline; }
@@ -271,7 +274,7 @@ a.challenge-card:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--
 .bg-num.now { color: var(--violet); transform: scale(1.25); }
 .bg-label { min-height: 40px; border: 0; background: none; text-align: left; font-weight: 800; padding: 0 2px; border-radius: 10px; color: var(--ink); }
 button.bg-label:hover { background: var(--paper-2); }
-.bg-cell { height: clamp(38px, 6vw, 56px); border-radius: 11px; border: 2.5px solid var(--ink); background: #fff; touch-action: pan-y; user-select: none; -webkit-user-select: none; padding: 0; transition: background .12s; }
+.bg-cell { height: clamp(44px, 6vw, 56px); border-radius: 11px; border: 2.5px solid var(--ink); background: #fff; touch-action: pan-y; user-select: none; -webkit-user-select: none; padding: 0; transition: background .12s; }
 .bg-cell.off { background: #ece6ff; }
 .row-kick .bg-cell.active { background: var(--coral); }
 .row-snare .bg-cell.active { background: var(--sun); }
@@ -293,7 +296,8 @@ button.bg-label:hover { background: var(--paper-2); }
 }
 .key.black { bottom: auto; height: 60%; z-index: 2; background: linear-gradient(#4a4385, #1c1842); color: #fff; border-radius: 0 0 8px 8px; padding-bottom: 6px; border-color: #120f30; }
 .key-label { font-size: .82rem; font-weight: 800; pointer-events: none; display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
-.key.black .key-label { font-size: .64rem; }
+.key.black .key-label { font-size: .75rem; }
+@media (max-width: 560px) { .key.black { height: 64%; } } /* taller black keys on phones (easier to tap) */
 .kl-flat { opacity: .8; }
 .no-labels .key-label { visibility: hidden; }
 .key.down, .key.sel { background: linear-gradient(#bff3ec, var(--teal)); }
@@ -365,7 +369,7 @@ button.bg-label:hover { background: var(--paper-2); }
 .beaker.active { box-shadow: 0 0 0 4px var(--sun); }
 .beaker.shake { animation: shake .35s; }
 @keyframes shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
-.beaker-head { display: flex; justify-content: space-between; font-weight: 800; margin-bottom: 8px; gap: 8px; }
+.beaker-head { display: flex; justify-content: space-between; font-weight: 800; margin-bottom: 8px; gap: 8px; width: 100%; min-height: 32px; align-items: center; padding: 0 2px; background: none; border: 0; border-radius: 8px; font: inherit; font-weight: 800; color: inherit; text-align: left; cursor: pointer; }
 .beaker-count { color: var(--ink-soft); }
 .state-full .beaker-count { color: #138a4b; }
 .state-over .beaker-count { color: var(--red); }
@@ -470,6 +474,7 @@ button.bg-label:hover { background: var(--paper-2); }
 /* ---------- toasts & confetti ---------- */
 #toasts { position: fixed; top: calc(68px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 70; display: flex; flex-direction: column; gap: 8px; width: min(92vw, 420px); pointer-events: none; }
 .toast { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 700; box-shadow: var(--shadow); border: 2px solid rgba(255, 255, 255, .3); animation: rise-in .25s ease-out; transition: opacity .4s, transform .4s; }
+.toast-action { pointer-events: auto; flex-shrink: 0; color: var(--ink); } /* the toast stack ignores taps except on its buttons */
 .toast.gold { background: var(--sun); color: var(--ink); border-color: var(--ink); }
 .toast.out { opacity: 0; transform: translateY(-8px); }
 .toast-icon { font-size: 1.3rem; }
@@ -502,9 +507,9 @@ button.bg-label:hover { background: var(--paper-2); }
   .beatgrid { --label: 52px; gap: 6px; }
   .bg-row { gap: 4px; }
   .bg-label { font-size: .78rem; }
-  .bg-cell { height: 40px; border-radius: 9px; border-width: 2px; }
+  .bg-cell { height: 44px; border-radius: 9px; border-width: 2px; }
   .key.black .kl-flat { display: none; }
-  .key-label { font-size: .74rem; }
+  .key-label { font-size: .75rem; }
   .tempo { width: 112px; }
   .goal-card { padding: 10px 14px; }
   .challenge-card { gap: 10px; padding: 12px; }
@@ -736,7 +741,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   <div id="toasts" aria-live="polite"></div>
   <div id="live" class="sr-only" aria-live="polite"></div>
   <div id="modal-root"></div>
-  <noscript><p style="padding:24px;color:#fff">Theory Lab needs JavaScript turned on.</p></noscript>
+  <noscript><p class="noscript-msg">Theory Lab needs JavaScript turned on.</p></noscript>
   <script>
 /* js/theory.js */
 /* Theory Lab — music theory core (pure functions, no DOM).
@@ -795,6 +800,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var diff = mod12(pc - LETTER_PC[l]);
     if (diff > 6) diff -= 12;
     return LETTERS[l] + accidental(diff);
+  }
+  /** Readout text for a spelled name: a double sharp reads "C double-sharp" instead of "C♯♯"
+   *  (the 𝄪 symbol is missing from many phone fonts). Spelling itself is unchanged. */
+  function displayName(spelled) {
+    return String(spelled).replace(SHARP + SHARP, ' double-sharp').replace(FLAT + FLAT, ' double-flat');
   }
   /** How many sharps/flats a spelled name carries (+ sharps, - flats). */
   function accidentalOffset(spelled) {
@@ -953,7 +963,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     if (half) return (whole ? String(whole) : '') + '½';
     return String(Math.round(b * 100) / 100);
   }
-  function beatsWord(b) { return formatBeats(b) + (b === 1 ? ' beat' : ' beats'); }
+  function beatsWord(b) { return formatBeats(b) + (b > 0 && b <= 1 ? ' beat' : ' beats'); }
   /** Greedy suggestion of note values that would fill `remaining` beats. */
   function suggestFill(remaining) {
     var out = []; var left = remaining;
@@ -1004,7 +1014,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     SHARP: SHARP, FLAT: FLAT, LETTERS: LETTERS, SHARP_NAMES: SHARP_NAMES, FLAT_NAMES: FLAT_NAMES,
     mod12: mod12, pitchClass: pitchClass, octaveOf: octaveOf, isBlack: isBlack, midiToFreq: midiToFreq,
     pcName: pcName, noteName: noteName, keyLabel: keyLabel, parsePc: parsePc, spellWithLetter: spellWithLetter,
-    staffStep: staffStep, accidentalOffset: accidentalOffset,
+    staffStep: staffStep, accidentalOffset: accidentalOffset, displayName: displayName,
     INTERVALS: INTERVALS, intervalName: intervalName, halfSteps: halfSteps,
     QUALITIES: QUALITIES, rootName: rootName, chordName: chordName, triadPcs: triadPcs, spellTriad: spellTriad,
     identify: identify, spellNotes: spellNotes, uniqueSorted: uniqueSorted,
@@ -1097,7 +1107,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       tagline: 'Measure the distance between notes.',
       intro: 'An interval is the distance between two notes, counted in half steps: from any key to the very next one, black or white. I will light up a starting note. Climb up to the interval I ask for.',
       goal: 'Build 5 intervals above the glowing root note.',
-      bonus: ['Find an octave: 12 half steps above a root.', 'Finish a round with the half-step counter turned off.'],
+      bonus: ['Find an octave: 12 half steps above a root.', 'Finish the whole ladder with the half-step counter turned off.'],
       notes: 'Half step = 1. Whole step = 2. Minor 3rd = 3. Major 3rd = 4. Perfect 5th = 7. Octave = 12, the same note name again, higher up.'
     },
     {
@@ -1224,14 +1234,14 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       intro: 'The natural minor scale uses its own step recipe: whole, half, whole, whole, half, whole, whole. The half steps land in new places, and the whole scale turns darker. The root is lit for you. Climb to the octave.',
       goal: 'Build 3 natural minor scales: E, D and C minor.',
       bonus: ['Finish a scale with the key labels turned off.', 'Climb back down: play a finished scale from top to bottom.'],
-      notes: 'Natural minor recipe: W H W W H W W. Compared with major, the 3rd, 6th and 7th notes are a half step lower. Every major key has a relative minor that shares its notes: A minor uses only white keys, just like C major, but it treats A as home. Natural minor is the plainest minor scale; later you may meet harmonic and melodic minor, which raise the 7th note to lean harder toward home.'
+      notes: 'Natural minor recipe: W H W W H W W. Compared with major, the 3rd, 6th and 7th notes are a half step lower. Every major key has a relative minor that shares its notes: A minor uses only white keys, just like C major, but it treats A as home. Natural minor is the plainest minor scale; later you may meet harmonic and melodic minor: harmonic minor raises the 7th note to lean harder toward home, and melodic minor raises the 6th and 7th on the way up.'
     },
     {
       id: 'M4', lab: 'melody', n: 4, tool: 'keySig', title: 'Key Signatures',
       tagline: 'Sharps and flats, written once at the start.',
       intro: 'Instead of writing a sharp or flat on every note, music puts them at the start of each line. That is the key signature, and it tells you which key you are in. Play the notes it changes, then find the key\'s home note.',
       goal: 'Decode 4 key signatures.',
-      bonus: ['Name a key\'s home note on your first try in every round.', 'Decode a key signature with 3 sharps or flats.'],
+      bonus: ['Name a key\'s home note on your first try in every round.', 'Decode the 3-sharp or 3-flat key signature without a glowing hint.'],
       notes: 'Sharps always appear in the order F C G D A E B, and flats in the reverse order, B E A D G C F. Shortcuts: with sharps, the last sharp is the key\'s 7th note, the leading tone, so home is the next note up, a half step above it. With flats, the home note is the next-to-last flat. One flat (B♭) means F major.'
     },
     {
@@ -2062,9 +2072,16 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var prev = C.byLab(c.lab)[c.n - 2];
     return record(state, prev.id).done;
   }
-  /** First unfinished, unlocked challenge — used for the hub's "Continue" button. */
-  function nextSuggestion(state) {
+  /** First unfinished, unlocked challenge — used for the hub's "Continue" button.
+   *  With `preferLab` (the lab of the challenge finished last), the next unfinished challenge in
+   *  that lab comes first, so Continue keeps the player where they were. Otherwise, or once that
+   *  lab is finished, it rotates across the labs as before. */
+  function nextSuggestion(state, preferLab) {
     var labs = LAB_IDS;
+    if (preferLab && labs.indexOf(preferLab) >= 0) {
+      var own = C.byLab(preferLab).filter(function (c) { return !record(state, c.id).done && isUnlocked(state, c.id); })[0];
+      if (own) return own;
+    }
     for (var round = 1; round <= C.LIST.length; round++) {
       for (var i = 0; i < labs.length; i++) {
         var c = C.byLab(labs[i])[round - 1];
@@ -2128,7 +2145,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       test: function (s) { return C.LIST.some(function (c) { return starsFor(s, c.id) === 3; }); } },
     { id: 'stars-half', icon: '⭐', title: 'Star Collector', text: 'Earn ' + Math.ceil(MAX_STARS / 2) + ' stars.',
       test: function (s) { return totalStars(s) >= Math.ceil(MAX_STARS / 2); } },
-    { id: 'stars-max', icon: '🏆', title: 'Lab Director', text: 'Earn all ' + MAX_STARS + ' stars.',
+    { id: 'stars-max', icon: '🏆', title: 'Lab Legend', text: 'Earn all ' + MAX_STARS + ' stars.',
       test: function (s) { return totalStars(s) >= MAX_STARS; } },
     { id: 'mad-scientist', icon: '🧪', title: 'Mad Scientist', text: 'Play 100 notes in the Sandbox.',
       test: function (s) { return s.stats.sandboxNotes >= 100; } },
@@ -2204,7 +2221,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
 
   var KEY = 'theoryLab.save.v1';
   var SCHEMA = 1;
-  var GAME_VERSION = '1.2.0';
+  var GAME_VERSION = '1.2.4';
   var METERS = ['2/4', '3/4', '4/4'];
   var INSTRUMENTS = ['keys', 'bell', 'synth', 'pad', 'organ'];
   var KITS = ['lab', 'junk', 'boom', 'hand'];
@@ -2998,16 +3015,26 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     this.log.push(ev);
     if (this.log.length > 120) this.log.shift();
   };
+  // Voice cap: only voices that have already started may be stolen, so sounds scheduled for
+  // later (a reward playback, a song) are never cut before they begin. A much higher hard cap
+  // still protects slow devices from runaway scheduling.
+  var VOICE_CAP = 48; var HARD_CAP = 160;
   P._track = function (voice) {
     var now = this.ctx.currentTime;
     this.voices = this.voices.filter(function (v) { return v.end > now; });
     this.voices.push(voice);
-    if (this.voices.length > 48) { var old = this.voices.shift(); old.stop(); }
+    if (this.voices.length > VOICE_CAP) {
+      var idx = -1;
+      for (var i = 0; i < this.voices.length - 1; i++) { if (this.voices[i].start <= now) { idx = i; break; } }
+      if (idx < 0 && this.voices.length > HARD_CAP) idx = 0;
+      if (idx >= 0) { var old = this.voices.splice(idx, 1)[0]; old.stop(); }
+    }
     return voice;
   };
-  P._makeVoice = function (sources, gain, end) {
+  P._makeVoice = function (sources, gain, end, start) {
     var ctx = this.ctx;
     return {
+      start: start === undefined ? ctx.currentTime : start,
       end: end,
       stop: function () {
         var t = ctx.currentTime;
@@ -3081,7 +3108,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       sources.push(hn);
     }
     sources[0].onended = function () { try { out.disconnect(); } catch (e) { /* ignore */ } };
-    return this._track(this._makeVoice(sources, g, end));
+    return this._track(this._makeVoice(sources, g, end, t));
   };
 
   P.playChord = function (midis, opts) {
@@ -3163,7 +3190,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var t = Math.max(this.ctx.currentTime, opts.time || this.ctx.currentTime);
     var parts = fn(this, t);
     var srcs = parts.map(function (p) { return p.src; });
-    return this._track(this._makeVoice(srcs, parts[0].gain, t + 1.2));
+    return this._track(this._makeVoice(srcs, parts[0].gain, t + 1.2, t));
   };
 
   P.click = function (opts) {
@@ -3172,7 +3199,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     if (!this.canPlay()) { this.stats.skipped++; return null; }
     var t = Math.max(this.ctx.currentTime, opts.time || this.ctx.currentTime);
     var p = this._tone(t, 'sine', opts.accent ? 1760 : 1180, null, 0, opts.accent ? 0.28 : 0.16, 0.04);
-    return this._track(this._makeVoice([p.src], p.gain, t + 0.1));
+    return this._track(this._makeVoice([p.src], p.gain, t + 0.1, t));
   };
 
   /** Little musical signals. */
@@ -3218,13 +3245,18 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
 
   // --------------------------------------------------------------- Transport
   /** Loops a step sequence with sample-accurate audio scheduling and rAF visuals. */
+  var running = []; // transports currently looping, so a hidden tab can stop them all
   function Transport(engine) {
     this.engine = engine; this.tempo = 100; this.playing = false;
     this.timer = null; this.raf = null; this.queue = []; this.loops = 0;
   }
+  /** Stops every looping transport (used when the tab is hidden: background timers are
+   *  throttled, so a loop would stutter and reset instead of keeping time). */
+  Transport.stopAll = function (reason) { running.slice().forEach(function (t) { t.stop(reason); }); };
   Transport.prototype.start = function (opts) {
     this.stop();
     this.opts = opts; this.playing = true; this.step = 0; this.loops = 0;
+    if (running.indexOf(this) < 0) running.push(this);
     this.clock = this.engine.clockId();
     this.nextTime = this.engine.now() + 0.08;
     var self = this;
@@ -3263,13 +3295,15 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       if (!this.playing) return;
     }
   };
-  Transport.prototype.stop = function () {
+  /** `reason` (for example 'hidden') is passed on to the loop's onStop handler. */
+  Transport.prototype.stop = function (reason) {
     var was = this.playing;
     this.playing = false;
+    var ri = running.indexOf(this); if (ri >= 0) running.splice(ri, 1);
     if (this.timer) clearInterval(this.timer);
     if (this.raf) cancelAnimationFrame(this.raf);
     this.timer = null; this.raf = null; this.queue = [];
-    if (was && this.opts && this.opts.onStop) { try { this.opts.onStop(); } catch (e) { /* ignore */ } }
+    if (was && this.opts && this.opts.onStop) { try { this.opts.onStop(reason); } catch (e) { /* ignore */ } }
   };
 
   // ---------------------------------------------------------------- Timeline
@@ -3587,6 +3621,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       out += '<ellipse class="staff-note ' + (p.n.cls || '') + '" cx="' + x + '" cy="' + y + '" rx="6.6" ry="4.9" transform="rotate(-20 ' + x + ' ' + y + ')"/>';
     });
     var label = 'Staff showing ' + (placed.length ? placed.map(function (p) { return p.n.name + T.octaveOf(p.n.midi); }).join(', ') : 'no notes');
+    if (sig && sig.count) label += ', key signature ' + sig.count + ' ' + sig.type + (sig.count > 1 ? 's' : '');
     return svg('0 0 ' + W + ' ' + H, out, 'staff', label);
   }
 
@@ -3749,10 +3784,17 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
+  // Screen-reader announcements. Messages sent close together are read as one, so none is lost.
+  var pendingAnnounce = []; var announceTimer = null;
   function announce(text) {
-    var live = doc.getElementById('live'); if (!live) return;
+    // Inside an open window, use that window's own live region: screen readers may skip
+    // page content outside a modal dialog.
+    var top = openModals.length ? openModals[openModals.length - 1].el.querySelector('.modal-live') : null;
+    var live = top || doc.getElementById('live'); if (!live || !text) return;
+    pendingAnnounce.push(String(text));
+    if (announceTimer) return;
     live.textContent = '';
-    setTimeout(function () { live.textContent = text; }, 30);
+    announceTimer = setTimeout(function () { announceTimer = null; live.textContent = pendingAnnounce.join(' '); pendingAnnounce = []; }, 60);
   }
 
   function toast(text, opts) {
@@ -3761,7 +3803,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     while (box.children.length >= 3) box.removeChild(box.firstChild); // keep at most three on screen
     var t = h('div', { class: 'toast ' + (opts.kind || ''), role: 'status' },
       opts.icon ? h('span', { class: 'toast-icon', 'aria-hidden': 'true' }, opts.icon) : null,
-      h('span', { class: 'toast-text' }, text));
+      h('span', { class: 'toast-text' }, text),
+      opts.action ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm toast-action', onclick: opts.action.onClick }, opts.action.label) : null);
     box.appendChild(t);
     setTimeout(function () { t.classList.add('out'); }, opts.ms || 3600);
     setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, (opts.ms || 3600) + 500);
@@ -3790,7 +3833,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       o.art ? h('div', { class: 'modal-art', html: o.art }) : null,
       h('h2', { id: titleId, class: 'modal-title' }, o.title),
       h('div', { class: 'modal-body' }, typeof o.body === 'string' ? h('p', {}, o.body) : o.body),
-      actions.length ? h('div', { class: 'modal-actions' }, actions) : null);
+      actions.length ? h('div', { class: 'modal-actions' }, actions) : null,
+      h('div', { class: 'sr-only modal-live', 'aria-live': 'polite' }));
     var wrap = h('div', { class: 'modal-wrap' }, h('div', { class: 'modal-scrim', onclick: function () { if (o.dismissible !== false) close('scrim'); } }), dialog);
     function onKey(e) {
       if (openModals[openModals.length - 1] !== api) return;
@@ -3889,9 +3933,14 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       self.paint = null;
     });
     this.el.addEventListener('pointercancel', function () { self.pending = null; self.paint = null; }); // the page scrolled instead
-    doc.addEventListener('pointerup', function () { self.paint = null; self.pending = null; });
+    this._docUp = function () { self.paint = null; self.pending = null; };
+    doc.addEventListener('pointerup', this._docUp);
     this.render();
   }
+  /** Removes the page-level listener so old grids do not linger after leaving a screen. */
+  BeatGrid.prototype.destroy = function () {
+    if (this._docUp) { doc.removeEventListener('pointerup', this._docUp); this._docUp = null; }
+  };
   BeatGrid.prototype.render = function () {
     var self = this; clear(this.el);
     var steps = T.gridSteps(this.meter);
@@ -3999,6 +4048,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     this.start = start; this.end = end; clear(this.el); this.keys = {};
     var whites = []; for (var m = start; m <= end; m++) if (!T.isBlack(m)) whites.push(m);
     var ww = 100 / whites.length;
+    // Phone-sized keyboards (10 white keys or fewer) get wider black keys for easier tapping.
+    var bw = whites.length <= 10 ? 0.70 : 0.62;
     this.el.style.setProperty('--white-count', whites.length);
     for (var midi = start; midi <= end; midi++) {
       (function (m) {
@@ -4008,7 +4059,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
           ? h('span', { class: 'key-label' }, h('span', { class: 'kl-sharp' }, T.SHARP_NAMES[pc]), h('span', { class: 'kl-flat' }, T.FLAT_NAMES[pc]))
           : h('span', { class: 'key-label' }, T.SHARP_NAMES[pc] + (pc === 0 ? String(T.octaveOf(m)) : ''));
         var idx = whites.filter(function (x) { return x < m; }).length;
-        var style = black ? { left: (idx * ww - ww * 0.31) + '%', width: (ww * 0.62) + '%' } : { left: (idx * ww) + '%', width: ww + '%' };
+        var style = black ? { left: (idx * ww - ww * bw / 2) + '%', width: (ww * bw) + '%' } : { left: (idx * ww) + '%', width: ww + '%' };
         var b = h('button', {
           class: 'key ' + (black ? 'black' : 'white'), type: 'button', style: style,
           'data-midi': m, 'aria-label': T.keyLabel(pc) + ' ' + T.octaveOf(m)
@@ -4050,6 +4101,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     ['pointerup', 'pointercancel'].forEach(function (ev) { self.el.addEventListener(ev, function (e) {
       var k = self.keys[self.sliding[e.pointerId]]; if (k) k.classList.remove('down'); end(e);
     }); });
+    this._glideUp = end;
     doc.addEventListener('pointerup', end);
   };
   Keyboard.prototype.setLabels = function (on) { this.labels = on; this.el.classList.toggle('no-labels', !on); };
@@ -4102,7 +4154,10 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     b.classList.remove('flash-' + cls); void b.offsetWidth; b.classList.add('flash-' + cls);
     setTimeout(function () { b.classList.remove('flash-' + cls); }, 700);
   };
-  Keyboard.prototype.destroy = function () { var self = this; keyboards = keyboards.filter(function (k) { return k !== self; }); };
+  Keyboard.prototype.destroy = function () {
+    var self = this; keyboards = keyboards.filter(function (k) { return k !== self; });
+    if (this._glideUp) { doc.removeEventListener('pointerup', this._glideUp); this._glideUp = null; }
+  };
 
   /** Responsive keyboard range: narrower on phones in portrait. */
   function keyboardRange() {
@@ -4176,9 +4231,16 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       var pct = Math.min(100, st.total / st.capacity * 100);
       var beaker = h('div', {
         class: 'beaker state-' + st.state + (mi === self.active ? ' active' : ''), 'data-measure': mi,
-        onclick: function () { self.active = mi; self.render(); }
+        onclick: function (e) {
+          var fromHead = !!(e && e.target && e.target.closest && e.target.closest('.beaker-head'));
+          self.active = mi; self.render();
+          if (fromHead) { var hb = self.el.querySelectorAll('.beaker-head')[mi]; if (hb) hb.focus(); } // keep keyboard focus
+        }
       },
-        h('div', { class: 'beaker-head' },
+        // A real button, so keyboard and screen-reader users can pick the measure to fill.
+        // Its click bubbles to the beaker, which makes this measure the active one.
+        h('button', { type: 'button', class: 'beaker-head', 'aria-pressed': mi === self.active ? 'true' : 'false',
+          'aria-label': 'Measure ' + (mi + 1) + (mi === self.active ? ' (active)' : '') + ', ' + T.formatBeats(st.total) + ' of ' + st.capacity + ' beats' },
           h('span', { class: 'beaker-title' }, 'Measure ' + (mi + 1)),
           h('span', { class: 'beaker-count' }, T.formatBeats(st.total) + ' / ' + st.capacity + ' beats')),
         track,
@@ -4305,6 +4367,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       onToggle: function (row, step, on) { if (on && !transport.playing) audio.drum(row, { kit: 'lab' }); evaluate(); },
       onAudition: function (row) { audio.drum(row, { kit: 'lab' }); }
     });
+    ctx.onCleanup(function () { grid.destroy(); });
     var playBtn = h('button', { type: 'button', class: 'btn btn-primary btn-play', 'data-action': 'play', onclick: togglePlay }, '▶ Play');
     var tempo = tempoControl(96, 60, 160, function (v) { transport.tempo = v; ctx.setBeatSpeed(60 / v); });
     var clearBtn = h('button', { type: 'button', class: 'btn btn-ghost', onclick: function () { grid.setPattern(C.emptyPattern(T.gridSteps(c.meter))); evaluate(); } }, 'Clear');
@@ -4425,6 +4488,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       onToggle: function (row, step, on) { if (on && !transport.playing) audio.drum(row, { kit: 'lab' }); },
       onAudition: function (row) { audio.drum(row, { kit: 'lab' }); }
     });
+    ctx.onCleanup(function () { grid.destroy(); });
     var task = h('div', { class: 'task' });
     var hearBtn = h('button', { type: 'button', class: 'btn btn-primary btn-play', 'data-action': 'hear', onclick: function () { play('target'); } }, '▶ Hear the beat');
     var mineBtn = h('button', { type: 'button', class: 'btn btn-ghost', 'data-action': 'mine', onclick: function () { play('mine'); } }, '▶ Play mine');
@@ -4526,7 +4590,17 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       }
     }
     root.document.addEventListener('keydown', onKey);
-    ctx.onCleanup(function () { root.document.removeEventListener('keydown', onKey); timeline.stop(); });
+    // A hidden tab pauses the visuals but not the clicks, so a run would be judged with no taps.
+    // Hiding the tab cancels the listen or run instead; Go starts it again from the count-in.
+    function onHide() {
+      if (root.document.visibilityState !== 'hidden' || phase === 'idle') return;
+      timeline.stop();
+      phase = 'idle'; taps = []; countEl.textContent = ''; ctx.setPlaying(false);
+      renderStrip(null);
+      ctx.guide.say('Paused while you were away. Press Go to restart the run, or Listen to hear it again.', 'think');
+    }
+    root.document.addEventListener('visibilitychange', onHide);
+    ctx.onCleanup(function () { root.document.removeEventListener('keydown', onKey); root.document.removeEventListener('visibilitychange', onHide); timeline.stop(); });
     ctx.stage.appendChild(h('div', { class: 'panel' },
       task,
       h('div', { class: 'transport' }, listenBtn, goBtn, tempo.el, nextBtn),
@@ -4708,6 +4782,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       tools,
       h('p', { class: 'hint kb-hint' }, 'Computer keys: A W S E D F T G Y H U J K play C4 up to C5.')));
     ctx.onCleanup(function () { kb.destroy(); });
+    // Settings applies key labels live, so the round is not restarted.
+    game.onSetting(function (k, v) { if (k === 'labels') { kb.setLabels(v); labelsBtn.set(v); } });
 
     function showNotes(midis, title, sub) {
       var spelled = T.spellNotes(midis);
@@ -4727,7 +4803,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       if (id.kind === 'interval') return { title: id.name, sub: T.noteName(id.low) + ' to ' + T.noteName(id.high) + ': ' + T.halfSteps(id.semitones) + '.', id: id };
       if (id.kind === 'triad') {
         var pos = id.inversion === 0 ? 'root position' : id.inversion === 1 ? '1st inversion' : '2nd inversion';
-        return { title: id.name, sub: id.spelled.join(' - ') + ' (' + pos + ')', id: id };
+        return { title: id.name, sub: id.spelled.map(T.displayName).join(' - ') + ' (' + pos + ')', id: id };
       }
       return { title: 'Note cluster', sub: id.pcs.length + ' different notes.', id: id };
     }
@@ -4816,11 +4892,14 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var rounds = C.intervalRounds(ctx.rng, [60, 62, 64, 65, 67].filter(function (r) { return r + 12 <= kbEnd; }));
     var idx = 0; var done = false;
     var counterOn = game.settings().counter;
+    var counterUsed = false; // the bonus needs the whole ladder done with the counter off
     var counter;
     var st = station(ctx, {
       mode: 'play',
       tools: function () {
-        counter = toggle('Half-step counter', counterOn, function (on) { counterOn = on; game.setSetting('counter', on); setRound(); });
+        counter = toggle('Half-step counter', counterOn, function (on) { counterOn = on; game.setSetting('counter', on);
+          if (!on && idx === 0) counterUsed = false; // off before the first interval is built: the whole ladder is still ahead
+          setRound(); });
         var hear = h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: function () { var r = rounds[Math.min(idx, rounds.length - 1)]; audio.playNote(r.root, {}); audio.playNote(r.root + r.semitones, { time: audio.now() + 0.6 }); } }, '▶ Hear the target');
         return [counter.el, hear];
       },
@@ -4836,16 +4915,17 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         if (res.correct) {
           st.kb.flash(m, 'good');
           audio.playNote(r.root, { time: audio.now() + 0.35, duration: 0.8 }); audio.playNote(m, { time: audio.now() + 0.35, duration: 0.8 });
-          if (!counterOn) game.bonus(c.id, 1);
+          if (counterOn) counterUsed = true;
           idx++;
           if (idx >= rounds.length) {
             done = true; st.kb.setMarks({}); st.kb.setBadges({});
             renderTask();
+            if (!counterUsed) game.bonus(c.id, 1);
             ctx.guide.say(res.message + ' Five intervals measured. Those distances are the building blocks of every chord.', 'cheer');
             game.complete(c.id);
           } else {
             ctx.guide.say(res.message + ' Next: ' + T.intervalName(rounds[idx].semitones).toLowerCase() + ' above ' + T.noteName(rounds[idx].root) + '.', 'excited');
-            setTimeout(setRound, 450);
+            ctx.later(setRound, 450);
           }
         } else {
           st.kb.flash(m, 'oops');
@@ -4858,6 +4938,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var misses = 0;
     function setRound() {
       misses = 0;
+      if (counterOn && idx < rounds.length) counterUsed = true;
       renderTask();
       if (idx >= rounds.length) return;
       var r = rounds[idx]; var marks = {}; marks[r.root] = 'root';
@@ -4993,7 +5074,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         audio.drum('kick', { time: t + i * dur }); audio.drum('hat', { time: t + i * dur + dur / 2 });
       });
       var cards = st.task.querySelectorAll('.order');
-      served.forEach(function (s, i) { setTimeout(function () { if (cards[i]) { cards[i].classList.add('glow'); setTimeout(function () { cards[i].classList.remove('glow'); }, dur * 900); } }, (0.9 + i * dur) * 1000); });
+      served.forEach(function (s, i) { ctx.later(function () { if (cards[i]) { cards[i].classList.add('glow'); ctx.later(function () { cards[i].classList.remove('glow'); }, dur * 900); } }, (0.9 + i * dur) * 1000); });
       ctx.later(function () { game.complete(c.id); }, (0.9 + served.length * dur) * 1000 + 200);
     }
     function renderTask() {
@@ -5441,7 +5522,9 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var pos = -1; var score = 0;
     var cfg = daily ? null : CONFIGS[c.tool];
     var round = null; var answered = false; var revealed = false;
-    var visualOn = game.settings().visual || !audio.canPlay();
+    // Sound counts as off when the engine cannot play or the top-bar speaker is muted.
+    function soundOff() { return !audio.canPlay() || (game.isMuted ? game.isMuted() : false); }
+    var visualOn = game.settings().visual || soundOff();
 
     var dots = h('div', { class: 'ear-dots', 'aria-hidden': 'true' });
     var count = h('div', { class: 'ear-count' });
@@ -5454,7 +5537,22 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       visualOn = on; game.setSetting('visual', on); renderViz();
       ctx.guide.say(on ? 'Visual mode is on. Each puzzle shows a picture of the sound, so you can answer by sight as well as by ear.' : 'Visual mode is off. You will see the picture after you answer.', 'happy');
     });
-    var noAudio = audio.canPlay() ? null : h('p', { class: 'notice' }, 'Sound is off right now, so visual mode is on. Turn sound on from the top bar any time.');
+    var noAudio = h('p', { class: 'notice' });
+    function updateNotice() {
+      var off = soundOff();
+      noAudio.hidden = !(off && visualOn);
+      noAudio.textContent = off && audio.canPlay()
+        ? 'Sound is muted, so visual mode is on. Unmute from the top bar any time.'
+        : 'Sound is off right now, so visual mode is on. Turn sound on from the top bar any time.';
+    }
+    updateNotice();
+    // Settings and the top-bar mute apply live, without restarting the round.
+    game.onSetting(function (k, v) {
+      if (k === 'visual') visualOn = !!v;
+      else if (k === 'muted') visualOn = v ? true : (game.settings().visual || soundOff());
+      else return;
+      visualToggle.set(visualOn); updateNotice(); renderViz();
+    });
     var panel = h('div', { class: 'panel ear-panel' },
       h('div', { class: 'ear-progress' }, count, dots),
       noAudio,
@@ -5573,15 +5671,18 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       else if (s.correct > 0 || s.streak > 0) ctx.guide.say(cfg.question(round), 'happy');
     }
     function finishDaily() {
-      var rec = game.dailyDone(daily.key, score);
+      // Practice runs never change today's score, the streak or the best score.
+      var rec = daily.practice ? game.state().daily : game.dailyDone(daily.key, score);
       ui.clear(panel);
       panel.appendChild(h('div', { class: 'daily-result' },
-        h('h2', {}, 'Today’s score: ' + score + ' of ' + plan.length),
+        h('h2', {}, (daily.practice ? 'Practice score: ' : 'Today’s score: ') + score + ' of ' + plan.length),
         h('div', { class: 'ear-dots big', 'aria-hidden': 'true' }, plan.map(function (p) { return h('span', { class: 'dot ' + (p.right ? 'on' : 'miss') }); })),
         h('ul', { class: 'records' },
           h('li', {}, 'Day streak: ', h('strong', {}, rec.streak + (rec.streak === 1 ? ' day' : ' days'))),
           h('li', {}, 'Best daily score: ', h('strong', {}, rec.bestScore + ' of 6'))),
-        h('p', { class: 'muted' }, 'A new set of puzzles arrives tomorrow. Playing again today is practice; your streak only counts once a day.'),
+        h('p', { class: 'muted' }, daily.practice
+          ? 'Practice runs use fresh puzzles and do not change today’s score. A new daily set arrives tomorrow.'
+          : 'A new set of puzzles arrives tomorrow. Playing again today is practice; your streak only counts once a day.'),
         h('div', { class: 'modal-actions' },
           h('button', { type: 'button', class: 'btn btn-primary', id: 'daily-again', onclick: function () { TL.app.route(); } }, 'Practice again'),
           h('a', { class: 'btn btn-ghost', href: '#hub' }, 'Back to the lab'))));
@@ -5596,14 +5697,18 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
 
   var DAILY_NAMES = { pitch: 'High or low', mood: 'Bright or dark', intervalEar: 'Interval', diff: 'Spot the difference', rhythmMatch: 'Rhythm match', homeBase: 'Home base', staffName: 'Staff reading' };
   /** Today's six puzzles: six different types, mid difficulty, the same for everyone on a date. */
-  function dailyPlan(key) {
-    var rng = T.makeRng(TL.progress.daySeed(key));
+  function dailyPlan(key, seed) {
+    var rng = T.makeRng(seed === undefined ? TL.progress.daySeed(key) : seed);
     var mid = { pitch: { level: 3, correct: 3 }, mood: { correct: 3 }, intervalEar: { correct: 3 }, diff: { level: 1 }, rhythmMatch: { correct: 2 }, homeBase: { correct: 4 } };
     return T.shuffle(rng, Object.keys(DAILY_NAMES)).slice(0, 6).map(function (type) {
       return { type: type, round: CONFIGS[type].make(rng, Object.assign({ correct: 0, level: 0, streak: 0 }, mid[type])), right: false };
     });
   }
-  function mountDaily(ctx, key) { return mount(ctx, { key: key, plan: dailyPlan(key) }); }
+  /** practice: today's run is already scored, so this run gets fresh puzzles and is not recorded. */
+  function mountDaily(ctx, key, practice) {
+    var seed = practice ? ((TL.progress.daySeed(key) ^ Date.now()) >>> 0) : undefined;
+    return mount(ctx, { key: key, plan: dailyPlan(key, seed), practice: !!practice });
+  }
 
   TL.labs = TL.labs || {};
   TL.labs.ear = { mount: function (ctx) { return mount(ctx); }, mountDaily: mountDaily, dailyPlan: dailyPlan, CONFIGS: CONFIGS };
@@ -5758,6 +5863,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var c = ctx.challenge; var game = ctx.game; var audio = ctx.audio;
     var rounds = C.keySigRounds(ctx.rng); var round = 0; var phase = 'find'; var found = [];
     var allFirst = true; var misses = 0; var done = false;
+    var hinted = false; // a glowing hint was shown in this round
     var st = chord.station(ctx, {
       mode: 'play',
       onPress: function (m) {
@@ -5774,6 +5880,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
           else {
             st.kb.flash(m, 'oops'); misses++;
             if (misses >= 2) {
+              hinted = true;
               var next = C.sigAccidentals(sig).filter(function (a) { return found.indexOf(a.pc) < 0; })[0];
               st.kb.setMarks(keyMarks([keyFor(st.kb, next.pc, m)], 'hint'));
             }
@@ -5785,12 +5892,12 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         if (!res.correct) {
           allFirst = false; misses++;
           st.kb.flash(m, 'oops');
-          if (misses >= 2) st.kb.setMarks(keyMarks([keyFor(st.kb, sig.pc, m)], 'hint'));
+          if (misses >= 2) { hinted = true; st.kb.setMarks(keyMarks([keyFor(st.kb, sig.pc, m)], 'hint')); }
           ctx.guide.say(res.message + (misses >= 2 ? ' Home is glowing.' : ''), 'think');
           return;
         }
         misses = 0; st.kb.setMarks({}); st.kb.flash(m, 'good'); audio.sfx('good');
-        if (sig.count >= 3) game.bonus(c.id, 1);
+        if (sig.count >= 3 && !hinted) game.bonus(c.id, 1);
         var base = 60 + sig.pc; if (base > 66) base -= 12;
         ctx.later(function () { playSeq(audio, C.scaleNotes(base, 'major'), 0.22); }, 300);
         round++;
@@ -5801,7 +5908,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
           game.complete(c.id);
           return;
         }
-        phase = 'find'; found = []; render();
+        phase = 'find'; found = []; hinted = false; render();
         ctx.guide.say(res.message + ' Next: ' + C.sigWords(rounds[round]) + '. Play the notes it changes.', 'excited');
       }
     });
@@ -6044,6 +6151,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       onToggle: function (row, step, on) { if (on && !transport.playing) audio.drum(row, { kit: sb.kit }); save(); },
       onAudition: function (row) { audio.drum(row, { kit: sb.kit }); }
     });
+    ctx.onCleanup(function () { grid.destroy(); });
     var playBtn = h('button', { type: 'button', class: 'btn btn-primary btn-play', 'data-action': 'play', onclick: togglePlay }, '▶ Play');
     var tempo = TL.labs.rhythm.tempoControl(sb.tempo, 60, 180, function (v) { transport.tempo = v; ctx.setBeatSpeed(60 / v); save(); });
     var seg = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Beat grid time signature' });
@@ -6075,7 +6183,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         onStep: function (step, time) { C.GRID_ROWS.forEach(function (row) { if (grid.pattern[row.id][step]) audio.drum(row.id, { time: time, kit: sb.kit }); }); },
         onVisual: function (step) { grid.setPlayhead(step); if (step % 2 === 0) ctx.beat(); },
         onLoop: function () { game.stat('sandboxLoops', 1); },
-        onStop: function () { grid.setPlayhead(-1); playBtn.textContent = '▶ Play'; ctx.setPlaying(false); updateFloat(); }
+        onStop: function (reason) { grid.setPlayhead(-1); playBtn.textContent = '▶ Play'; ctx.setPlaying(false); updateFloat(); if (reason === 'hidden') pausedAway = true; }
       });
       playBtn.textContent = '■ Stop'; ctx.setPlaying(true); updateFloat();
     }
@@ -6106,7 +6214,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         if (id.kind === 'triad') {
           game.chordFound(id.name, id.quality);
           readName.textContent = id.name;
-          readSub.textContent = id.spelled.join(' - ') + ': ' + (id.quality === 'major' ? 'bright' : id.quality === 'minor' ? 'dark' : id.mood) + '.';
+          readSub.textContent = id.spelled.map(T.displayName).join(' - ') + ': ' + (id.quality === 'major' ? 'bright' : id.quality === 'minor' ? 'dark' : id.mood) + '.';
           setTimeout(function () { audio.playChord(sel, { arpeggio: true, spread: 0.06, instrument: sb.instrument }); }, 120);
         } else if (id.kind === 'interval') { readName.textContent = id.name; readSub.textContent = T.halfSteps(id.semitones) + ' apart.'; }
         else if (id.kind === 'note') { readName.textContent = T.keyLabel(id.pc) + T.octaveOf(id.midi); readSub.textContent = 'Add notes to build a chord.'; }
@@ -6121,6 +6229,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       ctx.guide.say(on ? 'Chord mode on: tapped keys stay lit. Stack three and I will name the chord.' : 'Chord mode off: keys play and let go.', 'happy');
     });
     var labels = TL.labs.chord.toggle('Key labels', state.settings.labels, function (on) { kb.setLabels(on); game.setSetting('labels', on); });
+    game.onSetting(function (k, v) { if (k === 'labels') { kb.setLabels(v); labels.set(v); } });
     // ---- Chord pads: the six chords of a key, one tap each
     var PAD_KEYS = { C: 0, G: 7, F: 5, D: 2 };
     var padsBox = h('div', { class: 'pads-box' });
@@ -6198,7 +6307,19 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       io = new IntersectionObserver(function (entries) { playVisible = entries[0].isIntersecting; updateFloat(); });
       io.observe(playBtn);
     }
-    ctx.onCleanup(function () { transport.stop(); timeline.stop(); save(); if (io) io.disconnect(); if (floatBtn.parentNode) floatBtn.parentNode.removeChild(floatBtn); });
+    // The beat stops while the tab is hidden (background timers stutter). On return, say so and offer Resume.
+    var pausedAway = false; var alive = true;
+    function onVisible() {
+      if (root.document.visibilityState === 'hidden' || !pausedAway) return;
+      pausedAway = false;
+      ui.toast('Your beat paused while you were away.', { icon: '\u23F8', ms: 7000, action: { label: 'Resume', onClick: function (e) {
+        var t = e && e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest('.toast') : null;
+        if (t && t.parentNode) t.parentNode.removeChild(t);
+        if (alive && !transport.playing) togglePlay();
+      } } });
+    }
+    root.document.addEventListener('visibilitychange', onVisible);
+    ctx.onCleanup(function () { alive = false; root.document.removeEventListener('visibilitychange', onVisible); transport.stop(); timeline.stop(); save(); if (io) io.disconnect(); if (floatBtn.parentNode) floatBtn.parentNode.removeChild(floatBtn); });
     ctx.guide.say('Free experiment time: no goals, no wrong answers. Loop a beat, then play over it on the keyboard. Every change is instant.', 'cheer');
     ctx.debug = { grid: grid, transport: transport, kb: kb, builder: builder };
   }
@@ -6227,6 +6348,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   var state = store.load();
   var loadStatus = store.status();
   var damagedParts = store.hasDamagedParts();
+  // A brand-new player whose device asks for reduced motion starts with Reduce motion on.
+  // Only on the first run, so a player can still turn it off in Settings and keep that choice.
+  if ((loadStatus === 'new' || loadStatus === 'unavailable') && !state.settings.calm) {
+    try { if (root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) state.settings.calm = true; } catch (e) { /* ignore */ }
+  }
   var audio = new TL.AudioEngine();
   audio.setVolume(state.settings.volume);
   var muted = false;
@@ -6258,7 +6384,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     clearTimeout(saveTimer); saveTimer = null;
     if (blockSave()) return;
     var stored = store.peek();
-    if (stored) S.mergeInto(state, stored);
+    if (stored) {
+      S.mergeInto(state, stored);
+      // Stars merged from another tab were already celebrated there; never toast their unlocks again.
+      rewardedStars = Math.max(rewardedStars, P.totalStars(state));
+    }
     var onlyHere = store.onlyInThisTab();
     if (store.save(state)) {
       if (onlyHere) ui.toast('Saving works again. Everything from this visit is now saved on this device.', { icon: '✓', ms: 6000 });
@@ -6291,7 +6421,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     return true;
   }
   function saveSoon() { if (!saveTimer) saveTimer = setTimeout(saveNow, 400); }
-  doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && (saveTimer || store.onlyInThisTab())) saveNow(); });
+  doc.addEventListener('visibilitychange', function () {
+    if (doc.visibilityState !== 'hidden') return;
+    if (TL.Transport && TL.Transport.stopAll) TL.Transport.stopAll('hidden'); // loops stutter in a background tab
+    if (saveTimer || store.onlyInThisTab()) saveNow();
+  });
   root.addEventListener('pagehide', function () { if (saveTimer || store.onlyInThisTab()) saveNow(); });
   // Clear the store's short-lived safety notes once they have done their job.
   var tidyTimer = null;
@@ -6317,6 +6451,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     if (rewardSink && doc.body.contains(rewardSink)) {
       rewardSink.appendChild(h('li', {}, h('span', { class: 'reward-icon', 'aria-hidden': 'true' }, icon), h('span', {}, text)));
       rewardSink.parentNode.hidden = false;
+      ui.announce(text); // added after the window opened, so screen readers would not hear it otherwise
       return;
     }
     ui.toast(text, { icon: icon, kind: 'gold', ms: ms });
@@ -6345,11 +6480,20 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   }
 
   var currentFrame = null;
+  var lastLab = null; // lab of the challenge finished last in this visit (not saved)
   var completing = null; // challenge id whose completion screen is about to show
+  // Open views listen for setting changes so Settings can apply them live, without
+  // re-mounting (and restarting) a challenge. The list is cleared on every route.
+  var settingListeners = [];
+  function notifySetting(k, v) {
+    settingListeners.slice().forEach(function (fn) { try { fn(k, v); } catch (e) { if (root.console) console.error(e); } });
+  }
   var game = {
     state: function () { return state; },
     settings: function () { return state.settings; },
-    setSetting: function (k, v) { state.settings[k] = v; saveSoon(); },
+    setSetting: function (k, v) { state.settings[k] = v; saveSoon(); notifySetting(k, v); },
+    onSetting: function (fn) { settingListeners.push(fn); },
+    isMuted: function () { return muted; },
     saveSoon: saveSoon,
     notePlayed: function (where) {
       state.stats.notesPlayed++;
@@ -6386,6 +6530,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     },
     complete: function (id) {
       var rec = ensureRecord(id);
+      lastLab = C.get(id).lab; // Continue on the hub stays in this lab for the rest of the visit
       var prev = P.totalStars(state);
       var first = !rec.done;
       rec.done = true; rec.plays++;
@@ -6426,7 +6571,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   function toggleSound() {
     if (!audio.canPlay()) {
       audio.unlock().then(function (ok) {
-        muted = false; audio.setVolume(state.settings.volume); updateTopbar();
+        muted = false; audio.setVolume(state.settings.volume); updateTopbar(); notifySetting('muted', false);
         ui.toast(ok ? 'Sound is on.' : 'Sound could not start. Check your volume and silent switch, then try again.', { icon: ok ? '🔊' : '⚠' });
         if (ok) audio.sfx('power');
       });
@@ -6435,14 +6580,15 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     muted = !muted;
     audio.setVolume(muted ? 0 : state.settings.volume);
     updateTopbar();
+    notifySetting('muted', muted);
   }
   audio.onChange(updateTopbar);
 
   // ---------------------------------------------------------------- views
-  var view = null; var cleanups = [];
+  var view = null; var cleanups = []; var quietRoute = false;
   function runCleanups() {
     cleanups.forEach(function (fn) { try { fn(); } catch (e) { if (root.console) console.error(e); } });
-    cleanups = []; currentFrame = null;
+    cleanups = []; currentFrame = null; settingListeners = [];
     audio.cancelAll();
   }
   function go(hash) { if (root.location.hash === hash) route(); else root.location.hash = hash; }
@@ -6452,7 +6598,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var hash = root.location.hash || '#hub';
     var parts = hash.replace(/^#\/?/, '').split(/[\/-]/);
     ui.clear(view);
-    view.scrollTop = 0; try { root.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    if (!quietRoute) { view.scrollTop = 0; try { root.scrollTo(0, 0); } catch (e) { /* ignore */ } }
     try {
       if (parts[0] === 'lab' && C.LABS[parts[1]]) renderLab(parts[1]);
       else if (parts[0] === 'play' && C.get(parts[1])) renderChallenge(parts[1]);
@@ -6466,7 +6612,30 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     }
     updateTopbar();
     var heading = view.querySelector('h1, h2');
-    if (heading) { heading.setAttribute('tabindex', '-1'); try { heading.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    if (heading && !quietRoute) { heading.setAttribute('tabindex', '-1'); try { heading.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  /** What the menu screens show: when it changes after another tab saves, they are redrawn. */
+  function progressSignature() {
+    return [P.totalStars(state), P.doneCount(state), Object.keys(state.achievements).length,
+      state.daily.lastDate, state.daily.streak, state.stats.chordsFound.length].join('|');
+  }
+  /** Redraws a menu screen (hub, lab list, notebook, trophies) in place after a cross-tab merge.
+   *  A challenge, the Sandbox or the Daily Experiment is never re-mounted mid-round, and an open
+   *  window is left alone. Scroll position and keyboard focus stay where they were. */
+  function refreshQuietly() {
+    if (/^#\/?(play|sandbox|daily)/.test(root.location.hash) || ui.modalOpen()) return;
+    var y = root.pageYOffset || 0;
+    var a = doc.activeElement; var mark = null;
+    if (a && a !== view && view.contains(a)) {
+      ['href', 'data-term', 'data-challenge', 'id'].some(function (k) { var v = a.getAttribute(k); if (v) mark = [k, v]; return !!v; });
+    }
+    quietRoute = true;
+    try { route(); } finally { quietRoute = false; }
+    try { root.scrollTo(0, y); } catch (e) { /* ignore */ }
+    if (mark) {
+      var same = Array.prototype.filter.call(view.querySelectorAll('[' + mark[0] + ']'), function (el) { return el.getAttribute(mark[0]) === mark[1]; })[0];
+      if (same) { try { same.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    }
   }
   function showError(err) {
     if (root.console) console.error(err);
@@ -6487,7 +6656,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   // ---- hub
   function renderHub() {
     var stars = P.totalStars(state); var rank = P.rankFor(stars);
-    var sugg = P.nextSuggestion(state);
+    var sugg = P.nextSuggestion(state, lastLab);
     var doneAll = P.doneCount(state);
     var msg;
     if (!state.seenIntro) {
@@ -6580,7 +6749,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         h('span', { class: 'ch-body' }, h('strong', { class: 'ch-title' }, 'Free experiment'), h('span', { class: 'ch-tag' }, 'Open the Sandbox: the beat grid and keyboard with no goals.')),
         h('span', { class: 'ch-side' }, h('span', { class: 'ch-state' }, 'Open'))));
     } else {
-      view.appendChild(h('p', { class: 'hint center' }, 'No sound available? Every Ear Lab puzzle has a visual mode that shows a picture of the sound.'));
+      view.appendChild(h('p', { class: 'hint center on-dark' }, 'No sound available? Every Ear Lab puzzle has a visual mode that shows a picture of the sound.'));
     }
   }
   function labGreeting(lab) {
@@ -6680,17 +6849,20 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
 
   function renderDaily() {
     var key = P.dateKey();
+    var practice = state.daily.lastDate === key; // today's run is already scored
     var guide = new ui.Guide('echo', 'excited', '');
     view.appendChild(h('section', { class: 'lab-head lab-ear' },
       h('a', { class: 'back', href: '#hub' }, '\u2190 Lab hub'),
       h('h1', { class: 'lab-title' }, h('span', { 'aria-hidden': 'true' }, '\uD83D\uDCC5 '), 'Daily Experiment'),
-      h('p', { class: 'lab-blurb' }, 'Six mixed puzzles from across the labs. Everyone gets the same set today; tomorrow brings a new one.'),
+      h('p', { class: 'lab-blurb' }, practice
+        ? 'Practice run: six fresh mixed puzzles. Today’s score (' + state.daily.lastScore + ' of 6) is already saved and will not change.'
+        : 'Six mixed puzzles from across the labs. Everyone gets the same set today; tomorrow brings a new one.'),
       guide.el));
     var stage = h('div', { class: 'stage' });
     view.appendChild(stage);
     var ctx = frameContext('daily', stage, guide, guide.el);
     ctx.challenge = null;
-    TL.labs.ear.mountDaily(ctx, key);
+    TL.labs.ear.mountDaily(ctx, key, practice);
     TL.current = ctx;
   }
 
@@ -6848,6 +7020,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var tb = doc.getElementById('toasts'); if (tb) ui.clear(tb); // the completion screen takes over
     ui.modal({ title: c.id + ' complete: ' + c.title, art: art.character(HOSTS[c.lab], 'cheer'), body: body, actions: actions, cls: 'complete',
       onClose: function () { if (rewardSink === rewards) rewardSink = null; } });
+    ui.announce(n + ' of 3 stars.' + (first && next ? ' Unlocked: ' + next.id + ' ' + next.title + '.' : ''));
   }
 
   // ---------------------------------------------------------------- settings & help
@@ -6893,7 +7066,9 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       title: 'Settings', body: body, cls: 'settings-modal',
       actions: [
         { label: 'Reset progress…', danger: true, id: 'reset-progress', close: true, onClick: function () { setTimeout(confirmReset, 50); } },
-        { label: 'Done', primary: true, id: 'settings-done', onClick: function () { route(); } }
+        // Settings apply live. Re-mounting an open challenge, the Sandbox or the Daily Experiment
+        // would restart it and lose the round, so only other screens are refreshed.
+        { label: 'Done', primary: true, id: 'settings-done', onClick: function () { if (!/^#\/?(play|sandbox|daily)/.test(root.location.hash)) route(); } }
       ]
     });
   }
@@ -6902,16 +7077,20 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     return P.totalStars(st) + ' \u2605, ' + P.doneCount(st) + ' of ' + C.LIST.length + ' challenges, ' + Object.keys(st.achievements).length + ' achievements';
   }
   function backupText() { saveNow(); return store.newerSaveText() || S.exportBackup(state); }
+  function downloadText(text, name) {
+    var blob = new Blob([text], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = h('a', { href: url, download: name });
+    doc.body.appendChild(a); a.click(); doc.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
   function saveBackupFile() {
     try {
-      var blob = new Blob([backupText()], { type: 'application/json' });
-      var url = URL.createObjectURL(blob);
-      var a = h('a', { href: url, download: 'theory-lab-backup-' + P.dateKey() + '.json' });
-      doc.body.appendChild(a); a.click(); doc.body.removeChild(a);
-      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      downloadText(backupText(), 'theory-lab-backup-' + P.dateKey() + '.json');
       ui.toast('Backup file created. If nothing downloaded, use Copy backup code instead.', { icon: '\u2B07', ms: 5000 });
     } catch (e) { showBackupCode(); }
   }
+  /** Downloads the raw text of a save that could not be read, so it is never lost for good. */
   function copyBackupCode() {
     var text = backupText();
     var done = function () { ui.toast('Backup code copied. Paste it into a note or message to yourself.', { icon: '\uD83D\uDCCB', ms: 5000 }); };
@@ -7027,7 +7206,9 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         h('p', {}, 'Mistakes never cost you anything. Wrong answers come with an explanation, and the Ear Lab even makes the next sound easier.'),
         h('p', {}, 'Stars raise your rank and unlock new instruments and drum kits for the Sandbox, where you can experiment freely.'),
         h('p', {}, 'Replays bring new targets and new sounds, so every run is different. The Daily Experiment gives you six fresh mixed puzzles every day.'),
-        h('p', {}, 'The Lab Notebook collects each lesson as you finish challenges, plus a glossary of key terms.')),
+        h('p', {}, 'The Lab Notebook collects each lesson as you finish challenges, plus a glossary of key terms.'),
+        (root.matchMedia && root.matchMedia('(hover: none)').matches) ? null
+          : h('p', {}, 'On a computer, the letter keys A to K play the piano, Tab and Enter work on every button, and Esc closes a window like this one.')),
       actions: [{ label: 'Got it', primary: true }]
     });
   }
@@ -7036,18 +7217,33 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   function showSplash() {
     var splash = doc.getElementById('splash');
     var unsupported = !audio.supported;
+    // The power-up screen is a modal dialog: keep Tab on its buttons until it closes (Esc does nothing).
+    var trapTab = function (e) {
+      if (e.key !== 'Tab' || splash.hidden || splash.classList.contains('gone')) return;
+      var f = splash.querySelectorAll('button:not([disabled])');
+      if (!f.length) return;
+      var first = f[0]; var last = f[f.length - 1];
+      if (!splash.contains(doc.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    doc.addEventListener('keydown', trapTab, true);
     var start = function (withSound) {
       var finish = function () {
+        doc.removeEventListener('keydown', trapTab, true);
         splash.classList.add('gone');
         setTimeout(function () { splash.hidden = true; }, 450);
         route();
         if (loadStatus === 'future') blockNewerSave();
-        if (loadStatus === 'corrupt') ui.toast('Your saved progress could not be read. Theory Lab will keep the unreadable copy before saving new progress. Settings can show it.', { icon: '⚠', ms: 9000 });
+        if (loadStatus === 'corrupt') ui.toast('Your saved progress could not be read. Theory Lab will keep the unreadable copy before saving new progress. Settings can show it.', { icon: '⚠', ms: 9000,
+          action: { label: 'Show the unreadable copy', onClick: function () { saveNow(); setTimeout(showUnreadableCopies, 50); } } });
         if (loadStatus === 'loaded' && damagedParts) ui.toast('Some parts of your saved progress are damaged and were left out. Theory Lab will keep an exact copy before saving. Settings can show it.', { icon: '⚠', ms: 9000 });
         if (store.isFull()) ui.toast('This browser has no room to save right now. What you saved earlier is safe. New progress stays in this tab until there is room.', { icon: '⚠', ms: 9000 });
         else if (!store.isPersistent()) ui.toast('This browser is blocking local storage. Progress will last until you close the page.', { icon: '⚠', ms: 6000 });
       };
-      if (!withSound) { if (!state.settings.visual) { state.settings.visual = true; saveSoon(); } finish(); return; }
+      // A quiet start lasts for this visit only. The Ear Lab already shows pictures while sound is off,
+      // so the saved visual-mode setting stays the player's own choice and unmuting brings sound back.
+      if (!withSound) { finish(); return; }
       audio.unlock().then(function (ok) {
         updateTopbar();
         if (ok) audio.sfx('power');
@@ -7085,10 +7281,12 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       if (blockSave()) return;
       var stored = store.peek();
       if (!stored) return;
+      var before = progressSignature();
       S.mergeInto(state, stored); // keep this tab's settings and Sandbox
       rewardedStars = Math.max(rewardedStars, P.totalStars(state));
       updateTopbar();
       if (store.onlyInThisTab()) saveNow(); // the other tab may have made room
+      if (progressSignature() !== before) refreshQuietly();
     });
     // Any gesture revives audio that iOS or the browser suspended (calls, backgrounding).
     ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {

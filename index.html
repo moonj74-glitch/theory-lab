@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#221d58">
   <meta name="description" content="Theory Lab: learn music theory by experimenting with rhythm, chords, ear training and melody.">
@@ -23,7 +24,7 @@
   <div id="toasts" aria-live="polite"></div>
   <div id="live" class="sr-only" aria-live="polite"></div>
   <div id="modal-root"></div>
-  <noscript><p style="padding:24px;color:#fff">Theory Lab needs JavaScript turned on.</p></noscript>
+  <noscript><p class="noscript-msg">Theory Lab needs JavaScript turned on.</p></noscript>
   <script src="js/theory.js"></script>
   <script src="js/challenges.js"></script>
   <script src="js/progress.js"></script>

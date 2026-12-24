@@ -77,7 +77,7 @@
       tagline: 'Measure the distance between notes.',
       intro: 'An interval is the distance between two notes, counted in half steps: from any key to the very next one, black or white. I will light up a starting note. Climb up to the interval I ask for.',
       goal: 'Build 5 intervals above the glowing root note.',
-      bonus: ['Find an octave: 12 half steps above a root.', 'Finish a round with the half-step counter turned off.'],
+      bonus: ['Find an octave: 12 half steps above a root.', 'Finish the whole ladder with the half-step counter turned off.'],
       notes: 'Half step = 1. Whole step = 2. Minor 3rd = 3. Major 3rd = 4. Perfect 5th = 7. Octave = 12, the same note name again, higher up.'
     },
     {
@@ -204,14 +204,14 @@
       intro: 'The natural minor scale uses its own step recipe: whole, half, whole, whole, half, whole, whole. The half steps land in new places, and the whole scale turns darker. The root is lit for you. Climb to the octave.',
       goal: 'Build 3 natural minor scales: E, D and C minor.',
       bonus: ['Finish a scale with the key labels turned off.', 'Climb back down: play a finished scale from top to bottom.'],
-      notes: 'Natural minor recipe: W H W W H W W. Compared with major, the 3rd, 6th and 7th notes are a half step lower. Every major key has a relative minor that shares its notes: A minor uses only white keys, just like C major, but it treats A as home. Natural minor is the plainest minor scale; later you may meet harmonic and melodic minor, which raise the 7th note to lean harder toward home.'
+      notes: 'Natural minor recipe: W H W W H W W. Compared with major, the 3rd, 6th and 7th notes are a half step lower. Every major key has a relative minor that shares its notes: A minor uses only white keys, just like C major, but it treats A as home. Natural minor is the plainest minor scale; later you may meet harmonic and melodic minor: harmonic minor raises the 7th note to lean harder toward home, and melodic minor raises the 6th and 7th on the way up.'
     },
     {
       id: 'M4', lab: 'melody', n: 4, tool: 'keySig', title: 'Key Signatures',
       tagline: 'Sharps and flats, written once at the start.',
       intro: 'Instead of writing a sharp or flat on every note, music puts them at the start of each line. That is the key signature, and it tells you which key you are in. Play the notes it changes, then find the key\'s home note.',
       goal: 'Decode 4 key signatures.',
-      bonus: ['Name a key\'s home note on your first try in every round.', 'Decode a key signature with 3 sharps or flats.'],
+      bonus: ['Name a key\'s home note on your first try in every round.', 'Decode the 3-sharp or 3-flat key signature without a glowing hint.'],
       notes: 'Sharps always appear in the order F C G D A E B, and flats in the reverse order, B E A D G C F. Shortcuts: with sharps, the last sharp is the key\'s 7th note, the leading tone, so home is the next note up, a half step above it. With flats, the home note is the next-to-last flat. One flat (B♭) means F major.'
     },
     {
