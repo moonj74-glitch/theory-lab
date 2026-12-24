@@ -1,6 +1,6 @@
 /* Theory Lab service worker: caches the app so it works offline after the first visit. */
 var SCOPE = self.registration.scope;
-var CACHE = 'theory-lab-1.2.4-7484655ff8c3:' + SCOPE;
+var CACHE = 'theory-lab-1.2.5-2596002e3522:' + SCOPE;
 var FILES = [
   './', './index.html', './css/styles.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
   './js/theory.js', './js/challenges.js', './js/progress.js', './js/storage.js', './js/audio.js', './js/art.js', './js/widgets.js',

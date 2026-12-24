@@ -11,6 +11,11 @@ Every sound is synthesized live with the Web Audio API; all artwork is original 
 - Tap **Power up the lab** to start sound (browsers, especially iPhone Safari, only allow audio after a tap).
   **Start without sound** runs the lab in visual mode.
 
+## 1.2.5 (test version, not published)
+
+What the keyboard reaches no longer stops under the top bar (Shift+Tab in the notebook and the hub did). The bar's height is measured.
+Test: `node tests/browser/top-bar.js` (7 checks; fails on 1.2.4).
+
 ## 1.2.4 (test version, not published)
 
 The December 14 repairs of the public copy (its 1.2.1 to 1.2.3: gameplay, accessibility, quieter loops in a hidden tab, live refresh between tabs, a security rule for the page) are now in this source, together with the later save repairs. Where the two differed, the later save repairs stay: an unreadable save is set aside exactly and can be shown from the notice or Settings. Two repairs came out of joining them: the one-file build has its own security rule (the page's rule would have blocked it), and Interval Ladder's second bonus can be earned when the half-step counter is turned off before the first interval is built.

@@ -223,8 +223,17 @@
       soundBtn.classList.toggle('off', !on);
     }
   }
+  /* The top bar stays on screen, so whatever the keyboard reaches must stop below it, not under it (1.2.5). Its height changes with
+     the window and the text size, so it is measured. */
+  function keepBelowTopbar(bar) {
+    function set() { doc.documentElement.style.scrollPaddingTop = (bar.offsetHeight ? bar.offsetHeight + 10 : 0) + 'px'; }
+    if (root.ResizeObserver) new root.ResizeObserver(set).observe(bar);
+    root.addEventListener('resize', set);
+    set();
+  }
   function buildTopbar() {
     var bar = doc.getElementById('topbar');
+    if (!buildTopbar.kept) { buildTopbar.kept = true; keepBelowTopbar(bar); }
     ui.clear(bar);
     starCount = h('span', { class: 'star-num' }, '0');
     soundBtn = h('button', { type: 'button', class: 'icon-btn sound-btn', onclick: toggleSound });
