@@ -36,7 +36,7 @@
       id: 'R1', lab: 'rhythm', n: 1, tool: 'grid', meter: '4/4', title: 'Steady Pulse',
       tagline: 'Find the heartbeat of the music.',
       intro: 'Every song has a pulse: the beat your foot taps without asking. In 4/4 time each measure has four beats. Put a kick drum on 1, 2, 3 and 4, then press Play.',
-      goal: 'Kick on all four numbered beats and nothing in between. Then play it.',
+      goal: 'Kick on all four numbered beats and nothing in between, and hear it play.',
       bonus: ['Add hi-hats on all 8 steps (two per beat: eighth notes).', 'Play your pulse at 140 BPM or faster.'],
       notes: 'A beat is a steady pulse. A measure groups beats together; 4/4 has four. The "&" columns split each beat in half, so a sound on every column is a run of eighth notes. Tempo, in BPM (beats per minute), is how fast the pulse goes.'
     },

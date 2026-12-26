@@ -1,6 +1,6 @@
 {
   "name": "theory-lab",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Theory Lab: a standalone browser game for learning music theory by experimenting with sound.",
   "private": true,
   "license": "UNLICENSED",

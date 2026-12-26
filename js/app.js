@@ -79,7 +79,7 @@
       return false;
     }
     clearTimeout(saveTimer); saveTimer = null;
-    state = next;
+    state = next; rememberLab(null);
     rewardedStars = P.totalStars(state);
     applyPrefs();
     audio.setVolume(state.settings.volume);
@@ -147,7 +147,16 @@
   }
 
   var currentFrame = null;
-  var lastLab = null; // lab of the challenge finished last in this visit (not saved)
+  /* The lab of the challenge finished last. Remembered in this browser, apart from the save, so "Next up" is still the same
+   *  after a reload (1.2.6). Without it the hub starts again from its own order; nothing else depends on it. */
+  var LAST_LAB_KEY = 'theoryLab.lastLab';
+  var lastLab = null;
+  try { lastLab = root.localStorage.getItem(LAST_LAB_KEY); } catch (e) { /* no storage: this visit only */ }
+  if (P.LAB_IDS.indexOf(lastLab) < 0) lastLab = null;
+  function rememberLab(lab) {
+    lastLab = lab;
+    try { if (lab) root.localStorage.setItem(LAST_LAB_KEY, lab); else root.localStorage.removeItem(LAST_LAB_KEY); } catch (e) { /* ignore */ }
+  }
   var completing = null; // challenge id whose completion screen is about to show
   // Open views listen for setting changes so Settings can apply them live, without
   // re-mounting (and restarting) a challenge. The list is cleared on every route.
@@ -197,7 +206,7 @@
     },
     complete: function (id) {
       var rec = ensureRecord(id);
-      lastLab = C.get(id).lab; // Continue on the hub stays in this lab for the rest of the visit
+      rememberLab(C.get(id).lab); // Continue on the hub stays in this lab, after a reload as well
       var prev = P.totalStars(state);
       var first = !rec.done;
       rec.done = true; rec.plays++;
@@ -893,6 +902,7 @@
   function showSplash() {
     var splash = doc.getElementById('splash');
     var unsupported = !audio.supported;
+    var saved = P.totalStars(state); // a returning player is greeted; the tap itself is what lets a browser play sound
     // The power-up screen is a modal dialog: keep Tab on its buttons until it closes (Esc does nothing).
     var trapTab = function (e) {
       if (e.key !== 'Tab' || splash.hidden || splash.classList.contains('gone')) return;
@@ -931,7 +941,7 @@
     splash.appendChild(h('div', { class: 'splash-card' },
       h('div', { class: 'splash-art', html: art.character('fizz', 'excited') }),
       h('h1', { class: 'splash-title' }, 'Theory Lab'),
-      h('p', { class: 'splash-sub' }, 'A hands-on music theory laboratory. Make sounds, break things, learn why they work.'),
+      h('p', { class: 'splash-sub' }, saved ? 'Welcome back, ' + P.rankFor(saved).name + '. Your ' + saved + (saved === 1 ? ' star is' : ' stars are') + ' here.' : 'A hands-on music theory laboratory. Make sounds, break things, learn why they work.'),
       unsupported ? h('p', { class: 'notice' }, 'This browser cannot play Web Audio, so the lab will run in visual mode.') : null,
       unsupported ? null : h('button', { type: 'button', class: 'btn btn-power', id: 'power-on', onclick: function () { start(true); } },
         h('span', { class: 'power-icon', 'aria-hidden': 'true' }, '⚡'), 'Power up the lab'),

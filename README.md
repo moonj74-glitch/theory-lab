@@ -11,7 +11,16 @@ Every sound is synthesized live with the Web Audio API; all artwork is original 
 - Tap **Power up the lab** to start sound (browsers, especially iPhone Safari, only allow audio after a tap).
   **Start without sound** runs the lab in visual mode.
 
-## 1.2.5 (test version, not published)
+## 1.2.6 (test version, not published)
+
+Four small remarks from a learner's look at 1.2.5 (Vibe, VCC-GAME-03). The save has not changed.
+
+- "Next up" on the hub stays the same after a reload: the lab you finished in last is remembered in this browser, apart from the save, and forgotten with a reset.
+- The start screen greets a returning player with their rank and stars. The screen itself stays, because a browser plays sound only after a tap.
+- Steady Pulse says "and hear it play", since a loop that is already playing counts.
+- On a phone the squares of the beat grid are wider.
+
+## 1.2.5 (published December 25, 2026)
 
 What the keyboard reaches no longer stops under the top bar (Shift+Tab in the notebook and the hub did). The bar's height is measured.
 Test: `node tests/browser/top-bar.js` (7 checks; fails on 1.2.4).

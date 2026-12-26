@@ -625,6 +625,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   .bg-row { grid-template-columns: repeat(var(--steps), minmax(0, 1fr)); row-gap: 2px; }
   .bg-row .bg-label { grid-column: 1 / -1; min-height: 26px; font-size: .78rem; padding: 0; }
   .bg-head .bg-label { display: none; }
+  .beatgrid { margin-inline: -7px; }
+  .bg-row { column-gap: 3px; }
   .bg-cell { height: 44px; }
   .deg-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tap-strip { grid-template-columns: 1fr; }
