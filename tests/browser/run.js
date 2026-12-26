@@ -55,7 +55,7 @@ const stars = (page, id) => page.evaluate(id => TL.progress.starsFor(TL.app.stat
 const guideText = page => page.locator('.challenge .guide-text').innerText();
 async function waitComplete(page, id, timeout = 12000) {
   await page.waitForFunction(id => { const r = TL.app.state().challenges[id]; return r && r.done; }, id, { timeout });
-  await page.waitForSelector('.modal.complete', { timeout: 4000 });
+  await page.waitForSelector('.modal.complete', { timeout: Math.max(timeout, 12000) }); // the star is saved before the closing song, the window comes after it
 }
 async function closeModal(page) { await page.click('#keep-playing'); await page.waitForSelector('.modal.complete', { state: 'detached' }); }
 async function setRange(page, selector, value) {

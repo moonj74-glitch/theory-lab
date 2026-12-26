@@ -313,6 +313,7 @@
       }
     }
     function finale() {
+      game.earn(c.id); // done now: leaving during the closing playback keeps it
       ctx.guide.say('All four orders served. Here is your progression!', 'cheer');
       var t = audio.now() + 0.9; var dur = 1.05;
       served.forEach(function (s, i) {
@@ -377,6 +378,7 @@
         ctx.later(function () { playScale(scale); }, 250);
         if (!labelsUsed) game.bonus(c.id, 0);
         round++;
+        lap = round < roots.length; // until Next scale is pressed, the stairs show the scale just climbed
         renderTask();
         if (round >= roots.length) {
           done = true;
@@ -384,7 +386,7 @@
           game.complete(c.id);
           return;
         }
-        lap = true; nextBtn.hidden = false;
+        nextBtn.hidden = false;
         ctx.guide.say(namesOf(root).join(' ') + '. Scale complete! For a bonus star, climb back down from the top. Then press Next scale.', 'cheer');
       }
     });
@@ -399,9 +401,9 @@
     }
     function renderTask() {
       ui.clear(st.task);
-      var r = Math.min(round, roots.length - 1);
+      var shown = lap ? round - 1 : round, r = Math.min(shown, roots.length - 1);
       var names = namesOf(roots[r]);
-      st.task.appendChild(h('div', { class: 'task-title' }, round < roots.length ? h('span', {}, 'Scale ' + (round + 1) + ' of 3: ', h('b', { class: 'target-name' }, names[0] + ' ' + S.label)) : 'Three scales climbed!'));
+      st.task.appendChild(h('div', { class: 'task-title' }, shown < roots.length ? h('span', {}, 'Scale ' + (shown + 1) + ' of 3: ', h('b', { class: 'target-name' }, names[0] + ' ' + S.label)) : 'Three scales climbed!'));
       var stairs = h('ol', { class: 'stairs', 'aria-label': 'Scale steps' });
       names.forEach(function (n, i) {
         var placed = round > r || i < index || round >= roots.length;
@@ -439,6 +441,7 @@
     function setKey(pc) {
       if (busy) return;
       keyPc = pc; slot = 0; built = [];
+      minorUsed = false; wrongs = 0; st.kb.setMarks({}); // the hint and the minor chord belonged to the old key
       Array.prototype.forEach.call(keySeg.children, function (b) { var on = b.getAttribute('data-key') === T.rootName(pc, 'major'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
       renderTask();
       ctx.guide.say('Key of ' + T.rootName(pc, 'major') + ' major. The chord cards now show its six chords. This progression starts over in the new key.', 'happy');
@@ -484,8 +487,14 @@
       if (R.numerals) return R.numerals[slot] + ' (' + C.diatonic(keyPc, R.numerals[slot]).name + ')';
       return slot === 3 ? 'I to bring it home' : 'your choice';
     }
+    function award() {
+      if (keyPc !== 0) game.bonus(c.id, 1);
+      if (round === 2) { game.flag('composed'); if (minorUsed) game.bonus(c.id, 0); }
+    }
     function finishRound() {
       busy = true;
+      var last = round === C.SONG_ROUNDS.length - 1;
+      if (last) { game.earn(c.id); award(); } // done now: leaving during the closing song keeps it
       ctx.guide.say('Here is your song!', 'cheer');
       var t = audio.now() + 0.7; var dur = 1.0;
       for (var pass = 0; pass < 2; pass++) {
@@ -502,8 +511,7 @@
       }
       ctx.later(function () {
         busy = false;
-        if (keyPc !== 0) game.bonus(c.id, 1);
-        if (round === 2) { game.flag('composed'); if (minorUsed) game.bonus(c.id, 0); }
+        if (!last) award();
         round++; slot = 0; built = [];
         if (round >= C.SONG_ROUNDS.length) { done = true; renderTask(); ctx.guide.say('Three songs built, one of them your own. That is how songwriters sketch.', 'cheer'); game.complete(c.id); return; }
         renderTask();

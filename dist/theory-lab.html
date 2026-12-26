@@ -2223,7 +2223,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
 
   var KEY = 'theoryLab.save.v1';
   var SCHEMA = 1;
-  var GAME_VERSION = '1.2.6';
+  var GAME_VERSION = '1.2.7';
   var METERS = ['2/4', '3/4', '4/4'];
   var INSTRUMENTS = ['keys', 'bell', 'synth', 'pad', 'organ'];
   var KITS = ['lab', 'junk', 'boom', 'hand'];
@@ -2662,6 +2662,12 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     function safetyCopy(state, others) {
       return JSON.stringify({ savedAt: new Date().toISOString(), data: withUnknown(sanitize(state), [extras.get(state)].concat(others || [])) });
     }
+    /* Was this setting left alone in this tab? The meter and the beat pattern belong together: a pattern has as many steps
+       as its meter, so a change to either counts for both. */
+    function kept(part, k, state) {
+      if (part === 'sandbox' && (k === 'meter' || k === 'pattern')) return same(state.sandbox.meter, seenPrefs.sandbox.meter) && same(state.sandbox.pattern, seenPrefs.sandbox.pattern);
+      return same(state[part][k], seenPrefs[part][k]);
+    }
     /** Unites `state` with the save and stores both. True, false (refused, nothing written), or throws when storage failed. */
     function writeInto(storage, state, generation) {
       for (var tries = 0; tries < 4; tries++) {
@@ -2674,7 +2680,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
           next = mergeStates(stored.state, state);
           PREFS.forEach(function (part) { // a setting nobody changed here keeps the stored value
             Object.keys(next[part]).forEach(function (k) {
-              if (same(state[part][k], seenPrefs[part][k])) next[part][k] = stored.state[part][k];
+              if (kept(part, k, state)) next[part][k] = stored.state[part][k];
             });
           });
           carryExtras(next, state);
@@ -2689,7 +2695,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         }
         if (storage === real) { persistent = true; writeNote(storage, text); }
         if (stored.current) mergeInto(state, stored.state);
-        seenPrefs = prefsOf(state);
+        // Only a real save counts as stored: what went to this tab's own memory still has to reach the device later.
+        if (storage === real || !real) seenPrefs = prefsOf(state);
         return true;
       }
       throw new Error('Storage is busy');
@@ -4181,7 +4188,10 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   }
   MeasureBuilder.prototype.state = function () { return { meter: this.meter, measures: this.measures.map(function (m) { return m.slice(); }) }; };
   MeasureBuilder.prototype.render = function () {
-    var self = this; clear(this.el);
+    var self = this, back = null, at = root.document.activeElement;
+    // The controls are rebuilt: the keyboard goes back to the one it was on (a removed note's measure).
+    if (at && this.el.contains(at)) back = at.getAttribute('data-dur') ? '[data-dur="' + at.getAttribute('data-dur') + '"]' : at.getAttribute('data-meter') ? '[data-meter="' + at.getAttribute('data-meter') + '"]' : at.classList.contains('block') ? '.beaker.active .beaker-head' : null;
+    clear(this.el);
     var top = h('div', { class: 'builder-top' });
     if (this.opts.allowMeter) {
       var seg = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Time signature' });
@@ -4251,6 +4261,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       row.appendChild(beaker);
     });
     this.el.appendChild(row);
+    if (back) { var to = this.el.querySelector(back); if (to) to.focus({ preventScroll: true }); }
   };
   MeasureBuilder.prototype.add = function (id) {
     var d = T.DURATIONS[id];
@@ -4440,7 +4451,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     });
     var playBtn = h('button', { type: 'button', class: 'btn btn-primary btn-play', 'data-action': 'play', onclick: play }, '▶ Play');
     var tempo = tempoControl(tempoValue, 60, 140, function (v) { tempoValue = v; ctx.setBeatSpeed(60 / v); });
-    var clearBtn = h('button', { type: 'button', class: 'btn btn-ghost', onclick: function () { timeline.stop(); builder.clear(); } }, 'Clear');
+    var clearBtn = h('button', { type: 'button', class: 'btn btn-ghost', onclick: function () { timeline.stop(); builder.highlight(-1, -1); playBtn.textContent = '▶ Play'; ctx.setPlaying(false); builder.clear(); } }, 'Clear');
     var chip = h('div', { class: 'status-chip', 'aria-hidden': 'true' });
     ctx.stage.appendChild(h('div', { class: 'panel' },
       h('div', { class: 'transport' }, playBtn, tempo.el, clearBtn),
@@ -4570,7 +4581,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var c = ctx.challenge; var audio = ctx.audio; var game = ctx.game;
     var rounds = C.tapRounds(ctx.rng);
     var idx = 0; var completed = false; var tempoValue = 80; var phase = 'idle';
-    var taps = []; var t0 = 0; var lastResult = null;
+    var taps = []; var t0 = 0; var lastResult = null; var runSpb = 60 / tempoValue; var runTempo = tempoValue;
     var timeline = new TL.Timeline(audio);
     var task = h('div', { class: 'task' });
     var strip = h('div', { class: 'tap-strip', 'aria-label': 'Rhythm to play' });
@@ -4584,10 +4595,12 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     pad.addEventListener('click', function (e) { if (e.detail === 0) tap(e.timeStamp); });
     function onKey(e) {
       if (e.repeat || ui.modalOpen()) return;
-      if (e.key === ' ' || e.key === 'j' || e.key === 'f') {
+      var key = (e.key || '').toLowerCase(); // Caps Lock gives J and F
+      if (key === ' ' || key === 'j' || key === 'f') {
         var tag = (e.target && e.target.tagName) || '';
         if (/INPUT|SELECT|TEXTAREA/.test(tag)) return;
-        if (e.key === ' ' && e.target !== pad && /BUTTON|A/.test(tag)) return;
+        // during a run Space is a tap even while Go still has the focus
+        if (key === ' ' && phase !== 'play' && phase !== 'count' && e.target !== pad && /BUTTON|A/.test(tag)) return;
         e.preventDefault(); tap(e.timeStamp);
       }
     }
@@ -4664,7 +4677,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     function go() {
       if (phase !== 'idle' || idx >= 3) return;
       phase = 'count'; taps = []; renderStrip(null); nextBtn.hidden = true;
-      var s = spb();
+      var s = spb(); runSpb = s; runTempo = tempoValue; // a run is judged at the speed it was played
       var ev = [];
       for (var k = 0; k < 4; k++) {
         (function (n) { ev.push({ at: n * s, sound: function (t) { return audio.click({ time: t, accent: n === 0 }); }, visual: function () { countEl.textContent = String(n + 1); pulsePad(); } }); })(k);
@@ -4691,7 +4704,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     }
     function finish() {
       phase = 'idle'; countEl.textContent = ''; ctx.setPlaying(false);
-      var times = C.onsets(rounds[idx]).map(function (o) { return o.beat * spb(); });
+      var times = C.onsets(rounds[idx]).map(function (o) { return o.beat * runSpb; });
       var res = C.judgeTaps(times, taps.filter(function (t) { return t > -0.4; }));
       lastResult = res;
       renderStrip(res.grades);
@@ -4699,7 +4712,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       if (!res.pass) { audio.sfx('soft'); ctx.guide.say(res.message + ' Press Go to try again.', 'think'); return; }
       audio.sfx('good');
       if (res.flawless) { game.bonus(c.id, 0); game.flag('flawless'); }
-      if (tempoValue >= 100) game.bonus(c.id, 1);
+      if (runTempo >= 100) game.bonus(c.id, 1);
       idx++;
       renderTask();
       if (idx >= 3) {
@@ -5068,6 +5081,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       }
     }
     function finale() {
+      game.earn(c.id); // done now: leaving during the closing playback keeps it
       ctx.guide.say('All four orders served. Here is your progression!', 'cheer');
       var t = audio.now() + 0.9; var dur = 1.05;
       served.forEach(function (s, i) {
@@ -5132,6 +5146,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         ctx.later(function () { playScale(scale); }, 250);
         if (!labelsUsed) game.bonus(c.id, 0);
         round++;
+        lap = round < roots.length; // until Next scale is pressed, the stairs show the scale just climbed
         renderTask();
         if (round >= roots.length) {
           done = true;
@@ -5139,7 +5154,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
           game.complete(c.id);
           return;
         }
-        lap = true; nextBtn.hidden = false;
+        nextBtn.hidden = false;
         ctx.guide.say(namesOf(root).join(' ') + '. Scale complete! For a bonus star, climb back down from the top. Then press Next scale.', 'cheer');
       }
     });
@@ -5154,9 +5169,9 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     }
     function renderTask() {
       ui.clear(st.task);
-      var r = Math.min(round, roots.length - 1);
+      var shown = lap ? round - 1 : round, r = Math.min(shown, roots.length - 1);
       var names = namesOf(roots[r]);
-      st.task.appendChild(h('div', { class: 'task-title' }, round < roots.length ? h('span', {}, 'Scale ' + (round + 1) + ' of 3: ', h('b', { class: 'target-name' }, names[0] + ' ' + S.label)) : 'Three scales climbed!'));
+      st.task.appendChild(h('div', { class: 'task-title' }, shown < roots.length ? h('span', {}, 'Scale ' + (shown + 1) + ' of 3: ', h('b', { class: 'target-name' }, names[0] + ' ' + S.label)) : 'Three scales climbed!'));
       var stairs = h('ol', { class: 'stairs', 'aria-label': 'Scale steps' });
       names.forEach(function (n, i) {
         var placed = round > r || i < index || round >= roots.length;
@@ -5194,6 +5209,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     function setKey(pc) {
       if (busy) return;
       keyPc = pc; slot = 0; built = [];
+      minorUsed = false; wrongs = 0; st.kb.setMarks({}); // the hint and the minor chord belonged to the old key
       Array.prototype.forEach.call(keySeg.children, function (b) { var on = b.getAttribute('data-key') === T.rootName(pc, 'major'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
       renderTask();
       ctx.guide.say('Key of ' + T.rootName(pc, 'major') + ' major. The chord cards now show its six chords. This progression starts over in the new key.', 'happy');
@@ -5239,8 +5255,14 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       if (R.numerals) return R.numerals[slot] + ' (' + C.diatonic(keyPc, R.numerals[slot]).name + ')';
       return slot === 3 ? 'I to bring it home' : 'your choice';
     }
+    function award() {
+      if (keyPc !== 0) game.bonus(c.id, 1);
+      if (round === 2) { game.flag('composed'); if (minorUsed) game.bonus(c.id, 0); }
+    }
     function finishRound() {
       busy = true;
+      var last = round === C.SONG_ROUNDS.length - 1;
+      if (last) { game.earn(c.id); award(); } // done now: leaving during the closing song keeps it
       ctx.guide.say('Here is your song!', 'cheer');
       var t = audio.now() + 0.7; var dur = 1.0;
       for (var pass = 0; pass < 2; pass++) {
@@ -5257,8 +5279,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       }
       ctx.later(function () {
         busy = false;
-        if (keyPc !== 0) game.bonus(c.id, 1);
-        if (round === 2) { game.flag('composed'); if (minorUsed) game.bonus(c.id, 0); }
+        if (!last) award();
         round++; slot = 0; built = [];
         if (round >= C.SONG_ROUNDS.length) { done = true; renderTask(); ctx.guide.say('Three songs built, one of them your own. That is how songwriters sketch.', 'cheer'); game.complete(c.id); return; }
         renderTask();
@@ -5758,7 +5779,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
           return;
         }
         if (st.kb.labels) labelsUsed = true;
-        run = clean ? run + 1 : 1; clean = true;
+        run = clean ? run + 1 : 0; clean = true; // a note that took two tries does not start the streak
         if (run >= 4) game.bonus(c.id, 1);
         misses = 0; st.kb.setMarks({}); st.kb.flash(m, 'good'); audio.sfx('good');
         idx++;
@@ -5793,6 +5814,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var c = ctx.challenge; var game = ctx.game; var audio = ctx.audio;
     var round = 0; var pos = 0; var errors = 0; var misses = 0; var hidden = false; var memory = false; var done = false; var mels;
     var hide; var peek = 0;
+    var peeks = 0; // only goes up, so an old timer never closes a newer look
     // Visual mode (or no sound): a hidden melody is shown for a few seconds instead of heard, so the memory star stays reachable.
     function seeIt() { return !!game.settings().visual || !audio.canPlay(); }
     var st = chord.station(ctx, {
@@ -5840,7 +5862,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       if (done) return;
       var len = playSeq(audio, mels[round], 0.45);
       if (hidden && seeIt()) {
-        var mine = ++peek; render();
+        var mine = peek = ++peeks; render();
         ctx.later(function () { if (peek === mine) { peek = 0; render(); } }, len * 1000 + 2000);
       }
     }
@@ -6358,6 +6380,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   var audio = new TL.AudioEngine();
   audio.setVolume(state.settings.volume);
   var muted = false;
+  var pressOff = false; // was the sound off when the finger or key went down? The same press wakes it before the click arrives
   var saveTimer = null;
   var warnedNewerSave = false;
   function blockNewerSave() {
@@ -6387,9 +6410,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     if (blockSave()) return;
     var stored = store.peek();
     if (stored) {
+      // Stars merged from another tab were already celebrated there; never toast their unlocks again. A star just earned in
+      // this tab still is to be: only the difference the merge makes is counted here.
+      var mine = P.totalStars(state);
       S.mergeInto(state, stored);
-      // Stars merged from another tab were already celebrated there; never toast their unlocks again.
-      rewardedStars = Math.max(rewardedStars, P.totalStars(state));
+      rewardedStars += P.totalStars(state) - mine;
     }
     var onlyHere = store.onlyInThisTab();
     if (store.save(state)) {
@@ -6417,7 +6442,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     state = next; rememberLab(null);
     rewardedStars = P.totalStars(state);
     applyPrefs();
-    audio.setVolume(state.settings.volume);
+    audio.setVolume(muted ? 0 : state.settings.volume);
     mentionOtherProgress();
     if (store.onlyInThisTab()) ui.toast('This browser has no room to save that yet, so it is only in this tab. Keep the tab open, or make a backup.', { icon: '⚠', ms: 9000 });
     return true;
@@ -6493,6 +6518,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     try { if (lab) root.localStorage.setItem(LAST_LAB_KEY, lab); else root.localStorage.removeItem(LAST_LAB_KEY); } catch (e) { /* ignore */ }
   }
   var completing = null; // challenge id whose completion screen is about to show
+  var earned = null; // a challenge recorded as finished whose window has not been shown yet (see game.earn)
   // Open views listen for setting changes so Settings can apply them live, without
   // re-mounting (and restarting) a challenge. The list is cleared on every route.
   var settingListeners = [];
@@ -6539,17 +6565,25 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       rewardCheck(prev); checkAchievements();
       return true;
     },
-    complete: function (id) {
+    /** Records a finished challenge at once. Where a closing song plays first, this comes before it, so leaving during the
+     *  song loses nothing; complete() then only shows the window (1.2.7). */
+    earn: function (id) {
+      if (earned && earned.id === id) return earned;
       var rec = ensureRecord(id);
       rememberLab(C.get(id).lab); // Continue on the hub stays in this lab, after a reload as well
-      var prev = P.totalStars(state);
-      var first = !rec.done;
+      completing = id;
+      earned = { id: id, first: !rec.done };
       rec.done = true; rec.plays++;
       saveNow();
-      completing = id;
+      return earned;
+    },
+    complete: function (id) {
+      var prev = P.totalStars(state);
+      var first = game.earn(id).first, frame = currentFrame;
+      earned = null;
       // Wait a moment so bonus goals reached in the same instant show on the completion screen.
       setTimeout(function () {
-        if (currentFrame && currentFrame.id === id) { currentFrame.refresh(); showCompletion(id, first); }
+        if (currentFrame && currentFrame === frame && currentFrame.id === id) { currentFrame.refresh(); showCompletion(id, first); }
         rewardCheck(prev); checkAchievements();
         setTimeout(function () { if (completing === id) completing = null; }, 300);
       }, 60);
@@ -6589,7 +6623,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     updateTopbar();
   }
   function toggleSound() {
-    if (!audio.canPlay()) {
+    var wasOff = pressOff; pressOff = false;
+    if (!audio.canPlay() || wasOff) {
       audio.unlock().then(function (ok) {
         muted = false; audio.setVolume(state.settings.volume); updateTopbar(); notifySetting('muted', false);
         ui.toast(ok ? 'Sound is on.' : 'Sound could not start. Check your volume and silent switch, then try again.', { icon: ok ? '🔊' : '⚠' });
@@ -6609,6 +6644,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   function runCleanups() {
     cleanups.forEach(function (fn) { try { fn(); } catch (e) { if (root.console) console.error(e); } });
     cleanups = []; currentFrame = null; settingListeners = [];
+    if (earned) { earned = null; completing = null; setTimeout(function () { rewardCheck(); checkAchievements(); }, 60); } // left during its closing song
     audio.cancelAll();
   }
   function go(hash) { if (root.location.hash === hash) route(); else root.location.hash = hash; }
@@ -7149,8 +7185,9 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var ta = h('textarea', { class: 'backup-text', id: 'restore-text', rows: 5, 'aria-label': 'Paste a backup code', placeholder: 'Paste a backup code here' });
     var file = h('input', { type: 'file', id: 'restore-file', accept: '.json,application/json,text/plain', 'aria-label': 'Choose a backup file' });
     var confirmBtn = null;
-    function check(text) {
-      parsed = S.parseBackup(text);
+    function check(text) { show(S.parseBackup(text)); }
+    function show(result) {
+      parsed = result;
       ui.clear(preview);
       if (!parsed.ok) { preview.className = 'restore-preview bad'; preview.appendChild(h('p', {}, parsed.error)); }
       else {
@@ -7167,7 +7204,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       if (f.size > 200000) { ta.value = ''; check('x'.repeat(200001)); return; }
       var r = new FileReader();
       r.onload = function () { ta.value = String(r.result || ''); check(ta.value); };
-      r.onerror = function () { parsed = { ok: false, error: 'That file could not be read.' }; check(''); };
+      r.onerror = function () { show({ ok: false, error: 'That file could not be read.' }); };
       r.readAsText(f);
     });
     var m = ui.modal({
@@ -7311,7 +7348,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     });
     // Any gesture revives audio that iOS or the browser suspended (calls, backgrounding).
     ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {
-      doc.addEventListener(ev, function () { if (audio.ctx) audio.ensureRunning(); }, { capture: true, passive: true });
+      doc.addEventListener(ev, function () { if (ev !== 'touchend') pressOff = !audio.canPlay(); if (audio.ctx) audio.ensureRunning(); }, { capture: true, passive: true });
     });
     root.addEventListener('hashchange', route);
     var errCount = 0;

@@ -23,6 +23,7 @@
   var audio = new TL.AudioEngine();
   audio.setVolume(state.settings.volume);
   var muted = false;
+  var pressOff = false; // was the sound off when the finger or key went down? The same press wakes it before the click arrives
   var saveTimer = null;
   var warnedNewerSave = false;
   function blockNewerSave() {
@@ -52,9 +53,11 @@
     if (blockSave()) return;
     var stored = store.peek();
     if (stored) {
+      // Stars merged from another tab were already celebrated there; never toast their unlocks again. A star just earned in
+      // this tab still is to be: only the difference the merge makes is counted here.
+      var mine = P.totalStars(state);
       S.mergeInto(state, stored);
-      // Stars merged from another tab were already celebrated there; never toast their unlocks again.
-      rewardedStars = Math.max(rewardedStars, P.totalStars(state));
+      rewardedStars += P.totalStars(state) - mine;
     }
     var onlyHere = store.onlyInThisTab();
     if (store.save(state)) {
@@ -82,7 +85,7 @@
     state = next; rememberLab(null);
     rewardedStars = P.totalStars(state);
     applyPrefs();
-    audio.setVolume(state.settings.volume);
+    audio.setVolume(muted ? 0 : state.settings.volume);
     mentionOtherProgress();
     if (store.onlyInThisTab()) ui.toast('This browser has no room to save that yet, so it is only in this tab. Keep the tab open, or make a backup.', { icon: '⚠', ms: 9000 });
     return true;
@@ -158,6 +161,7 @@
     try { if (lab) root.localStorage.setItem(LAST_LAB_KEY, lab); else root.localStorage.removeItem(LAST_LAB_KEY); } catch (e) { /* ignore */ }
   }
   var completing = null; // challenge id whose completion screen is about to show
+  var earned = null; // a challenge recorded as finished whose window has not been shown yet (see game.earn)
   // Open views listen for setting changes so Settings can apply them live, without
   // re-mounting (and restarting) a challenge. The list is cleared on every route.
   var settingListeners = [];
@@ -204,17 +208,25 @@
       rewardCheck(prev); checkAchievements();
       return true;
     },
-    complete: function (id) {
+    /** Records a finished challenge at once. Where a closing song plays first, this comes before it, so leaving during the
+     *  song loses nothing; complete() then only shows the window (1.2.7). */
+    earn: function (id) {
+      if (earned && earned.id === id) return earned;
       var rec = ensureRecord(id);
       rememberLab(C.get(id).lab); // Continue on the hub stays in this lab, after a reload as well
-      var prev = P.totalStars(state);
-      var first = !rec.done;
+      completing = id;
+      earned = { id: id, first: !rec.done };
       rec.done = true; rec.plays++;
       saveNow();
-      completing = id;
+      return earned;
+    },
+    complete: function (id) {
+      var prev = P.totalStars(state);
+      var first = game.earn(id).first, frame = currentFrame;
+      earned = null;
       // Wait a moment so bonus goals reached in the same instant show on the completion screen.
       setTimeout(function () {
-        if (currentFrame && currentFrame.id === id) { currentFrame.refresh(); showCompletion(id, first); }
+        if (currentFrame && currentFrame === frame && currentFrame.id === id) { currentFrame.refresh(); showCompletion(id, first); }
         rewardCheck(prev); checkAchievements();
         setTimeout(function () { if (completing === id) completing = null; }, 300);
       }, 60);
@@ -254,7 +266,8 @@
     updateTopbar();
   }
   function toggleSound() {
-    if (!audio.canPlay()) {
+    var wasOff = pressOff; pressOff = false;
+    if (!audio.canPlay() || wasOff) {
       audio.unlock().then(function (ok) {
         muted = false; audio.setVolume(state.settings.volume); updateTopbar(); notifySetting('muted', false);
         ui.toast(ok ? 'Sound is on.' : 'Sound could not start. Check your volume and silent switch, then try again.', { icon: ok ? '🔊' : '⚠' });
@@ -274,6 +287,7 @@
   function runCleanups() {
     cleanups.forEach(function (fn) { try { fn(); } catch (e) { if (root.console) console.error(e); } });
     cleanups = []; currentFrame = null; settingListeners = [];
+    if (earned) { earned = null; completing = null; setTimeout(function () { rewardCheck(); checkAchievements(); }, 60); } // left during its closing song
     audio.cancelAll();
   }
   function go(hash) { if (root.location.hash === hash) route(); else root.location.hash = hash; }
@@ -814,8 +828,9 @@
     var ta = h('textarea', { class: 'backup-text', id: 'restore-text', rows: 5, 'aria-label': 'Paste a backup code', placeholder: 'Paste a backup code here' });
     var file = h('input', { type: 'file', id: 'restore-file', accept: '.json,application/json,text/plain', 'aria-label': 'Choose a backup file' });
     var confirmBtn = null;
-    function check(text) {
-      parsed = S.parseBackup(text);
+    function check(text) { show(S.parseBackup(text)); }
+    function show(result) {
+      parsed = result;
       ui.clear(preview);
       if (!parsed.ok) { preview.className = 'restore-preview bad'; preview.appendChild(h('p', {}, parsed.error)); }
       else {
@@ -832,7 +847,7 @@
       if (f.size > 200000) { ta.value = ''; check('x'.repeat(200001)); return; }
       var r = new FileReader();
       r.onload = function () { ta.value = String(r.result || ''); check(ta.value); };
-      r.onerror = function () { parsed = { ok: false, error: 'That file could not be read.' }; check(''); };
+      r.onerror = function () { show({ ok: false, error: 'That file could not be read.' }); };
       r.readAsText(f);
     });
     var m = ui.modal({
@@ -976,7 +991,7 @@
     });
     // Any gesture revives audio that iOS or the browser suspended (calls, backgrounding).
     ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {
-      doc.addEventListener(ev, function () { if (audio.ctx) audio.ensureRunning(); }, { capture: true, passive: true });
+      doc.addEventListener(ev, function () { if (ev !== 'touchend') pressOff = !audio.canPlay(); if (audio.ctx) audio.ensureRunning(); }, { capture: true, passive: true });
     });
     root.addEventListener('hashchange', route);
     var errCount = 0;

@@ -37,7 +37,7 @@
           return;
         }
         if (st.kb.labels) labelsUsed = true;
-        run = clean ? run + 1 : 1; clean = true;
+        run = clean ? run + 1 : 0; clean = true; // a note that took two tries does not start the streak
         if (run >= 4) game.bonus(c.id, 1);
         misses = 0; st.kb.setMarks({}); st.kb.flash(m, 'good'); audio.sfx('good');
         idx++;
@@ -72,6 +72,7 @@
     var c = ctx.challenge; var game = ctx.game; var audio = ctx.audio;
     var round = 0; var pos = 0; var errors = 0; var misses = 0; var hidden = false; var memory = false; var done = false; var mels;
     var hide; var peek = 0;
+    var peeks = 0; // only goes up, so an old timer never closes a newer look
     // Visual mode (or no sound): a hidden melody is shown for a few seconds instead of heard, so the memory star stays reachable.
     function seeIt() { return !!game.settings().visual || !audio.canPlay(); }
     var st = chord.station(ctx, {
@@ -119,7 +120,7 @@
       if (done) return;
       var len = playSeq(audio, mels[round], 0.45);
       if (hidden && seeIt()) {
-        var mine = ++peek; render();
+        var mine = peek = ++peeks; render();
         ctx.later(function () { if (peek === mine) { peek = 0; render(); } }, len * 1000 + 2000);
       }
     }

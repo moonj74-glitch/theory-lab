@@ -11,7 +11,17 @@ Every sound is synthesized live with the Web Audio API; all artwork is original 
 - Tap **Power up the lab** to start sound (browsers, especially iPhone Safari, only allow audio after a tap).
   **Start without sound** runs the lab in visual mode.
 
-## 1.2.6 (test version, not published)
+## 1.2.7 (test version, not published)
+
+The 16 findings of the paid code check of December 26, 2026 (Claude, Opus 5.6, claude-opus-5-6). The save format has not changed.
+
+- **Nothing lost:** Mood Swing and Song Builder count as finished as soon as the last chord is right, so leaving during the closing song keeps the star. Settings and the Sandbox beat changed while the device was full are stored once there is room. Two tabs can no longer store a meter with another meter's beat.
+- **Rewards:** a new rank and a new Sandbox sound are announced again.
+- **Sound:** a restore or reset leaves a muted game muted, and the tap that wakes the sound after a phone call no longer mutes it.
+- **Challenges:** the stairs show the scale just climbed until Next scale; Staff Spotter counts four in a row from the first clean note; a new key in Song Builder clears the old hint; the hidden melody stays open its full time; Tap Along takes Space and capital J and F, and judges a run at the speed it was played; Clear puts Play back; the measure builder keeps the keyboard's place; a backup file that can't be read says so.
+- Tests: `tests/unit/paid-check.test.js` (2), `tests/browser/paid-check.js` (12). No test of its own: the hidden melody's time.
+
+## 1.2.6 (published December 2026)
 
 Four small remarks from a learner's look at 1.2.5 (Vibe, VCC-GAME-03). The save has not changed.
 

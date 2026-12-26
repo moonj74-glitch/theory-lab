@@ -429,7 +429,10 @@
   }
   MeasureBuilder.prototype.state = function () { return { meter: this.meter, measures: this.measures.map(function (m) { return m.slice(); }) }; };
   MeasureBuilder.prototype.render = function () {
-    var self = this; clear(this.el);
+    var self = this, back = null, at = root.document.activeElement;
+    // The controls are rebuilt: the keyboard goes back to the one it was on (a removed note's measure).
+    if (at && this.el.contains(at)) back = at.getAttribute('data-dur') ? '[data-dur="' + at.getAttribute('data-dur') + '"]' : at.getAttribute('data-meter') ? '[data-meter="' + at.getAttribute('data-meter') + '"]' : at.classList.contains('block') ? '.beaker.active .beaker-head' : null;
+    clear(this.el);
     var top = h('div', { class: 'builder-top' });
     if (this.opts.allowMeter) {
       var seg = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Time signature' });
@@ -499,6 +502,7 @@
       row.appendChild(beaker);
     });
     this.el.appendChild(row);
+    if (back) { var to = this.el.querySelector(back); if (to) to.focus({ preventScroll: true }); }
   };
   MeasureBuilder.prototype.add = function (id) {
     var d = T.DURATIONS[id];

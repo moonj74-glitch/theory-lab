@@ -9,7 +9,7 @@
 
   var KEY = 'theoryLab.save.v1';
   var SCHEMA = 1;
-  var GAME_VERSION = '1.2.6';
+  var GAME_VERSION = '1.2.7';
   var METERS = ['2/4', '3/4', '4/4'];
   var INSTRUMENTS = ['keys', 'bell', 'synth', 'pad', 'organ'];
   var KITS = ['lab', 'junk', 'boom', 'hand'];
@@ -448,6 +448,12 @@
     function safetyCopy(state, others) {
       return JSON.stringify({ savedAt: new Date().toISOString(), data: withUnknown(sanitize(state), [extras.get(state)].concat(others || [])) });
     }
+    /* Was this setting left alone in this tab? The meter and the beat pattern belong together: a pattern has as many steps
+       as its meter, so a change to either counts for both. */
+    function kept(part, k, state) {
+      if (part === 'sandbox' && (k === 'meter' || k === 'pattern')) return same(state.sandbox.meter, seenPrefs.sandbox.meter) && same(state.sandbox.pattern, seenPrefs.sandbox.pattern);
+      return same(state[part][k], seenPrefs[part][k]);
+    }
     /** Unites `state` with the save and stores both. True, false (refused, nothing written), or throws when storage failed. */
     function writeInto(storage, state, generation) {
       for (var tries = 0; tries < 4; tries++) {
@@ -460,7 +466,7 @@
           next = mergeStates(stored.state, state);
           PREFS.forEach(function (part) { // a setting nobody changed here keeps the stored value
             Object.keys(next[part]).forEach(function (k) {
-              if (same(state[part][k], seenPrefs[part][k])) next[part][k] = stored.state[part][k];
+              if (kept(part, k, state)) next[part][k] = stored.state[part][k];
             });
           });
           carryExtras(next, state);
@@ -475,7 +481,8 @@
         }
         if (storage === real) { persistent = true; writeNote(storage, text); }
         if (stored.current) mergeInto(state, stored.state);
-        seenPrefs = prefsOf(state);
+        // Only a real save counts as stored: what went to this tab's own memory still has to reach the device later.
+        if (storage === real || !real) seenPrefs = prefsOf(state);
         return true;
       }
       throw new Error('Storage is busy');

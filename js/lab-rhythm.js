@@ -125,7 +125,7 @@
     });
     var playBtn = h('button', { type: 'button', class: 'btn btn-primary btn-play', 'data-action': 'play', onclick: play }, '▶ Play');
     var tempo = tempoControl(tempoValue, 60, 140, function (v) { tempoValue = v; ctx.setBeatSpeed(60 / v); });
-    var clearBtn = h('button', { type: 'button', class: 'btn btn-ghost', onclick: function () { timeline.stop(); builder.clear(); } }, 'Clear');
+    var clearBtn = h('button', { type: 'button', class: 'btn btn-ghost', onclick: function () { timeline.stop(); builder.highlight(-1, -1); playBtn.textContent = '▶ Play'; ctx.setPlaying(false); builder.clear(); } }, 'Clear');
     var chip = h('div', { class: 'status-chip', 'aria-hidden': 'true' });
     ctx.stage.appendChild(h('div', { class: 'panel' },
       h('div', { class: 'transport' }, playBtn, tempo.el, clearBtn),
@@ -255,7 +255,7 @@
     var c = ctx.challenge; var audio = ctx.audio; var game = ctx.game;
     var rounds = C.tapRounds(ctx.rng);
     var idx = 0; var completed = false; var tempoValue = 80; var phase = 'idle';
-    var taps = []; var t0 = 0; var lastResult = null;
+    var taps = []; var t0 = 0; var lastResult = null; var runSpb = 60 / tempoValue; var runTempo = tempoValue;
     var timeline = new TL.Timeline(audio);
     var task = h('div', { class: 'task' });
     var strip = h('div', { class: 'tap-strip', 'aria-label': 'Rhythm to play' });
@@ -269,10 +269,12 @@
     pad.addEventListener('click', function (e) { if (e.detail === 0) tap(e.timeStamp); });
     function onKey(e) {
       if (e.repeat || ui.modalOpen()) return;
-      if (e.key === ' ' || e.key === 'j' || e.key === 'f') {
+      var key = (e.key || '').toLowerCase(); // Caps Lock gives J and F
+      if (key === ' ' || key === 'j' || key === 'f') {
         var tag = (e.target && e.target.tagName) || '';
         if (/INPUT|SELECT|TEXTAREA/.test(tag)) return;
-        if (e.key === ' ' && e.target !== pad && /BUTTON|A/.test(tag)) return;
+        // during a run Space is a tap even while Go still has the focus
+        if (key === ' ' && phase !== 'play' && phase !== 'count' && e.target !== pad && /BUTTON|A/.test(tag)) return;
         e.preventDefault(); tap(e.timeStamp);
       }
     }
@@ -349,7 +351,7 @@
     function go() {
       if (phase !== 'idle' || idx >= 3) return;
       phase = 'count'; taps = []; renderStrip(null); nextBtn.hidden = true;
-      var s = spb();
+      var s = spb(); runSpb = s; runTempo = tempoValue; // a run is judged at the speed it was played
       var ev = [];
       for (var k = 0; k < 4; k++) {
         (function (n) { ev.push({ at: n * s, sound: function (t) { return audio.click({ time: t, accent: n === 0 }); }, visual: function () { countEl.textContent = String(n + 1); pulsePad(); } }); })(k);
@@ -376,7 +378,7 @@
     }
     function finish() {
       phase = 'idle'; countEl.textContent = ''; ctx.setPlaying(false);
-      var times = C.onsets(rounds[idx]).map(function (o) { return o.beat * spb(); });
+      var times = C.onsets(rounds[idx]).map(function (o) { return o.beat * runSpb; });
       var res = C.judgeTaps(times, taps.filter(function (t) { return t > -0.4; }));
       lastResult = res;
       renderStrip(res.grades);
@@ -384,7 +386,7 @@
       if (!res.pass) { audio.sfx('soft'); ctx.guide.say(res.message + ' Press Go to try again.', 'think'); return; }
       audio.sfx('good');
       if (res.flawless) { game.bonus(c.id, 0); game.flag('flawless'); }
-      if (tempoValue >= 100) game.bonus(c.id, 1);
+      if (runTempo >= 100) game.bonus(c.id, 1);
       idx++;
       renderTask();
       if (idx >= 3) {
