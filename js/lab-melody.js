@@ -156,7 +156,7 @@
           if (r.status === 'found') {
             found.push(T.mod12(m)); misses = 0; st.kb.setMarks(found.length ? keyMarks(found.map(function (pc) { return keyFor(st.kb, pc, m); }), 'good') : {});
             st.kb.flash(m, 'good'); audio.sfx('good');
-            if (found.length === sig.count) { phase = 'home'; render(); ctx.guide.say(r.message + ' That is the whole key signature. Now play the home note of this key.', 'excited'); }
+            if (found.length === sig.count) { phase = 'home'; render(); ctx.guide.say(r.message + ' That is the whole key signature. Now play the home note of the major key.', 'excited'); }
             else { render(); ctx.guide.say(r.message + ' Find the next one.', 'excited'); }
           } else if (r.status === 'repeat') ctx.guide.say(r.message, 'happy');
           else {
@@ -198,7 +198,7 @@
       var sig = rounds[Math.min(round, rounds.length - 1)];
       st.staffBox.innerHTML = art.staff([], { keySig: { type: sig.type, count: sig.count } });
       st.readName.textContent = done ? 'Done!' : C.sigWords(sig);
-      st.readSub.textContent = done ? 'Sharps: F C G D A E B. Flats: B E A D G C F.' : phase === 'find' ? 'Play each note the key signature changes.' : 'Now play the home note of this key.';
+      st.readSub.textContent = done ? 'Sharps: F C G D A E B. Flats: B E A D G C F.' : phase === 'find' ? 'Play each note the key signature changes.' : 'Now play the home note of the major key.';
       ui.clear(st.task);
       if (done) { st.task.appendChild(h('div', { class: 'task-title' }, 'Four key signatures decoded!')); return; }
       st.task.appendChild(h('div', { class: 'task-title' }, h('span', {}, 'Key signature ' + (round + 1) + ' of 4: ', h('b', { class: 'target-name' }, C.sigWords(sig)))));

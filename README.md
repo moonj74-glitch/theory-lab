@@ -11,6 +11,14 @@ Every sound is synthesized live with the Web Audio API; all artwork is original 
 - Tap **Power up the lab** to start sound (browsers, especially iPhone Safari, only allow audio after a tap).
   **Start without sound** runs the lab in visual mode.
 
+## 1.2.8 (test version, not published)
+
+Six wordings that were not quite true, found by the fact check of December 26, 2026 (Claude, Opus 5.6, claude-opus-5-6). Only words change; what counts as right has not changed.
+
+- Key Signatures: a signature alone does not say whether the key is major or its relative minor, so the task, the shortcuts and the answers now say "major key". Source: Open Music Theory, minor scales.
+- Backbeat: the goal says that there is no snare on beats 1 and 3, as the check always wanted.
+- Passing notes: the tip says that the note must also be reached by step. Source: Open Music Theory, embellishing tones.
+
 ## 1.2.7 (test version, not published)
 
 The 16 findings of the paid code check of December 26, 2026 (Claude, Opus 5.6, claude-opus-5-6). The save format has not changed.

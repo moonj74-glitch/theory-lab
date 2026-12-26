@@ -506,7 +506,7 @@ test('M4 Key Signatures: accidentals, notes and home rules', () => {
   assert.match(C.checkSigNote(C.KEY_SIGS.G, [], 65).message, /plain F.*F♯/);
   assert.equal(C.checkKeyHome(C.KEY_SIGS.D, 74).correct, true);
   assert.match(C.checkKeyHome(C.KEY_SIGS.Bb, 63).message, /next-to-last flat \(B♭\)/);
-  assert.match(C.checkKeyHome(C.KEY_SIGS.F, 60).message, /One flat always means F major/);
+  assert.match(C.checkKeyHome(C.KEY_SIGS.F, 60).message, /For major keys, one flat means F major/);
 });
 test('M5 Finish the Tune: four keys, tunes stop before home, feedback by degree', () => {
   const rounds = C.tuneRounds(T.makeRng(9));

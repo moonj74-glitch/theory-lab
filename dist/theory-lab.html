@@ -1076,7 +1076,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       id: 'R2', lab: 'rhythm', n: 2, tool: 'grid', meter: '4/4', title: 'Backbeat Boogie',
       tagline: 'The push and pull behind rock, pop and funk.',
       intro: 'A backbeat puts the kick on 1 and 3 and the snare on 2 and 4, so the snare answers the kick like half of a conversation. Build it, add whatever else you like, then play it.',
-      goal: 'Kick on beats 1 and 3, snare on beats 2 and 4. Everything else is your call.',
+      goal: 'Kick on beats 1 and 3, snare on beats 2 and 4, but no snare on 1 or 3. Everything else is your call.',
       bonus: ['Syncopate: add a kick on an "&" (between the beats).', 'Leave space: hi-hats on at least 4 steps, with at least 2 hat steps silent.'],
       notes: 'An empty step is a rest: silence on purpose. Rests shape a groove as much as notes do. Syncopation means putting accents in the spots between the beats, which makes a rhythm feel like it leans forward.'
     },
@@ -1241,10 +1241,10 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     {
       id: 'M4', lab: 'melody', n: 4, tool: 'keySig', title: 'Key Signatures',
       tagline: 'Sharps and flats, written once at the start.',
-      intro: 'Instead of writing a sharp or flat on every note, music puts them at the start of each line. That is the key signature, and it tells you which key you are in. Play the notes it changes, then find the key\'s home note.',
+      intro: 'Instead of writing a sharp or flat on every note, music puts them at the start of each line. That is the key signature, and it narrows down which key you are in. Play the notes it changes, then find the home note of the major key.',
       goal: 'Decode 4 key signatures.',
       bonus: ['Name a key\'s home note on your first try in every round.', 'Decode the 3-sharp or 3-flat key signature without a glowing hint.'],
-      notes: 'Sharps always appear in the order F C G D A E B, and flats in the reverse order, B E A D G C F. Shortcuts: with sharps, the last sharp is the key\'s 7th note, the leading tone, so home is the next note up, a half step above it. With flats, the home note is the next-to-last flat. One flat (B♭) means F major.'
+      notes: 'Sharps always appear in the order F C G D A E B, and flats in the reverse order, B E A D G C F. Shortcuts for major keys: with sharps, the last sharp is the key\'s 7th note, the leading tone, so home is the next note up, a half step above it. With flats, the home note is the next-to-last flat. One flat (B♭) means F major. A minor key borrows the signature of its relative major, so one flat can also mean D minor.'
     },
     {
       id: 'M5', lab: 'melody', n: 5, tool: 'cadenceNote', title: 'Finish the Tune',
@@ -1921,10 +1921,10 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   function checkKeyHome(sig, midi) {
     var acc = sigAccidentals(sig); var last = acc[acc.length - 1];
     var rule = sig.type === 'sharp'
-      ? 'The last sharp (' + last.name + ') is the leading tone, the 7th note of the key, so home is the next note up, a half step above it.'
-      : sig.count === 1 ? 'One flat always means F major.' : 'With flats, home is the next-to-last flat (' + acc[acc.length - 2].name + ').';
+      ? 'In a major key the last sharp (' + last.name + ') is the leading tone, the 7th note, so home is the next note up, a half step above it.'
+      : sig.count === 1 ? 'For major keys, one flat means F major.' : 'For major keys with flats, home is the next-to-last flat (' + acc[acc.length - 2].name + ').';
     if (T.mod12(midi) === sig.pc) return { correct: true, message: 'Yes! ' + cap(sigWords(sig)) + ' means ' + sig.key + ' major. ' + rule };
-    return { correct: false, message: T.keyLabel(T.mod12(midi)) + ' is not home for this key signature. ' + rule };
+    return { correct: false, message: T.keyLabel(T.mod12(midi)) + ' is not the home note of the major key here. ' + rule };
   }
 
   // ---- M5 Finish the Tune
@@ -1981,7 +1981,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     if (slot % 2 === 0 && !inChord) return { accepted: false, message: name + ' clashes with ' + ch.name + ' on the beat. Use one of its notes: ' + listWords(ch.spelled) + '.' };
     return {
       accepted: true, chordTone: inChord,
-      message: slot === 7 ? 'Home on ' + keyName + '. Ending on the tonic makes this phrase sound finished!' : inChord ? name + ' fits ' + ch.name + '.' : name + ' is outside ' + ch.name + ', which is fine between beats. Step on to a chord note in the same direction and it becomes a passing note.'
+      message: slot === 7 ? 'Home on ' + keyName + '. Ending on the tonic makes this phrase sound finished!' : inChord ? name + ' fits ' + ch.name + '.' : name + ' is outside ' + ch.name + ', which is fine between beats. If you stepped to it, step on to a chord note in the same direction and it becomes a passing note.'
     };
   }
   /** Indexes of true passing notes: an off-beat note outside its chord, reached and left by step in one direction. */
@@ -2223,7 +2223,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
 
   var KEY = 'theoryLab.save.v1';
   var SCHEMA = 1;
-  var GAME_VERSION = '1.2.7';
+  var GAME_VERSION = '1.2.8';
   var METERS = ['2/4', '3/4', '4/4'];
   var INSTRUMENTS = ['keys', 'bell', 'synth', 'pad', 'organ'];
   var KITS = ['lab', 'junk', 'boom', 'hand'];
@@ -5898,7 +5898,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
           if (r.status === 'found') {
             found.push(T.mod12(m)); misses = 0; st.kb.setMarks(found.length ? keyMarks(found.map(function (pc) { return keyFor(st.kb, pc, m); }), 'good') : {});
             st.kb.flash(m, 'good'); audio.sfx('good');
-            if (found.length === sig.count) { phase = 'home'; render(); ctx.guide.say(r.message + ' That is the whole key signature. Now play the home note of this key.', 'excited'); }
+            if (found.length === sig.count) { phase = 'home'; render(); ctx.guide.say(r.message + ' That is the whole key signature. Now play the home note of the major key.', 'excited'); }
             else { render(); ctx.guide.say(r.message + ' Find the next one.', 'excited'); }
           } else if (r.status === 'repeat') ctx.guide.say(r.message, 'happy');
           else {
@@ -5940,7 +5940,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       var sig = rounds[Math.min(round, rounds.length - 1)];
       st.staffBox.innerHTML = art.staff([], { keySig: { type: sig.type, count: sig.count } });
       st.readName.textContent = done ? 'Done!' : C.sigWords(sig);
-      st.readSub.textContent = done ? 'Sharps: F C G D A E B. Flats: B E A D G C F.' : phase === 'find' ? 'Play each note the key signature changes.' : 'Now play the home note of this key.';
+      st.readSub.textContent = done ? 'Sharps: F C G D A E B. Flats: B E A D G C F.' : phase === 'find' ? 'Play each note the key signature changes.' : 'Now play the home note of the major key.';
       ui.clear(st.task);
       if (done) { st.task.appendChild(h('div', { class: 'task-title' }, 'Four key signatures decoded!')); return; }
       st.task.appendChild(h('div', { class: 'task-title' }, h('span', {}, 'Key signature ' + (round + 1) + ' of 4: ', h('b', { class: 'target-name' }, C.sigWords(sig)))));
