@@ -273,7 +273,10 @@
 
   function checkR2(p) {
     var problems = [];
-    if (p.snare[0] || p.snare[4]) problems.push('The snare on beat ' + (p.snare[0] ? 1 : 3) + ' bumps into the kick. In a backbeat the snare waits for 2 and 4.');
+    if (p.snare[0] || p.snare[4]) {
+      var at = p.snare[0] ? 0 : 4, beat = at ? 3 : 1;
+      problems.push((p.kick[at] ? 'The snare on beat ' + beat + ' bumps into the kick.' : 'The snare does not go on beat ' + beat + ' here.') + ' In a backbeat the snare waits for 2 and 4.');
+    }
     var mk = []; if (!p.kick[0]) mk.push(1); if (!p.kick[4]) mk.push(3);
     var ms = []; if (!p.snare[2]) ms.push(2); if (!p.snare[6]) ms.push(4);
     if (mk.length) problems.push('Kick needed on beat' + (mk.length > 1 ? 's ' : ' ') + listWords(mk) + '.');
@@ -891,7 +894,7 @@
     var rule = sig.type === 'sharp'
       ? 'In a major key the last sharp (' + last.name + ') is the leading tone, the 7th note, so home is the next note up, a half step above it.'
       : sig.count === 1 ? 'For major keys, one flat means F major.' : 'For major keys with flats, home is the next-to-last flat (' + acc[acc.length - 2].name + ').';
-    if (T.mod12(midi) === sig.pc) return { correct: true, message: 'Yes! ' + cap(sigWords(sig)) + ' means ' + sig.key + ' major. ' + rule };
+    if (T.mod12(midi) === sig.pc) return { correct: true, message: 'Yes! The major key with ' + sigWords(sig) + ' is ' + sig.key + ' major. ' + rule };
     return { correct: false, message: T.keyLabel(T.mod12(midi)) + ' is not the home note of the major key here. ' + rule };
   }
 

@@ -118,6 +118,13 @@ test('R1 Steady Pulse: four kicks on the beats', () => {
 test('R2 Backbeat: kick 1 & 3, snare 2 & 4, bonuses', () => {
   assert.equal(C.checkR2(pat({ kick: [0, 4] })).ok, false);
   assert.match(C.checkR2(pat({ kick: [0, 4], snare: [0, 2, 6] })).message, /bumps into the kick/);
+  // 1.2.9: a bump needs a kick in that very place
+  [[0, 1], [4, 3]].forEach(([at, beat]) => [[], [at], [4 - at], [0, 4]].forEach(kick => {
+    const r = C.checkR2(pat({ kick, snare: [at, 2, 6] })), there = kick.includes(at);
+    assert.equal(r.ok, false);
+    assert.equal(/bumps into the kick/.test(r.message), there, `beat ${beat}, kicks ${kick}`);
+    assert.match(r.message, new RegExp((there ? 'on beat ' : 'does not go on beat ') + beat + '.*waits for 2 and 4'));
+  }));
   const ok = C.checkR2(pat({ kick: [0, 4], snare: [2, 6] }));
   assert.equal(ok.ok, true);
   const b = C.checkR2(pat({ kick: [0, 4, 5], snare: [2, 6], hat: [0, 2, 4, 6] }));
@@ -507,6 +514,12 @@ test('M4 Key Signatures: accidentals, notes and home rules', () => {
   assert.equal(C.checkKeyHome(C.KEY_SIGS.D, 74).correct, true);
   assert.match(C.checkKeyHome(C.KEY_SIGS.Bb, 63).message, /next-to-last flat \(B♭\)/);
   assert.match(C.checkKeyHome(C.KEY_SIGS.F, 60).message, /For major keys, one flat means F major/);
+  // 1.2.9: a right answer never says that the signature alone gives the key
+  Object.values(C.KEY_SIGS).filter(k => k.count > 0).forEach(k => {
+    const r = C.checkKeyHome(k, 60 + k.pc);
+    assert.equal(r.correct, true); assert.match(r.message, /^Yes! The major key with \d (sharp|flat)s? is .+ major\./);
+  });
+  assert.equal(C.checkKeyHome(C.KEY_SIGS.F, 62).correct, false, 'D is the relative minor, and the task asks for the major key');
 });
 test('M5 Finish the Tune: four keys, tunes stop before home, feedback by degree', () => {
   const rounds = C.tuneRounds(T.makeRng(9));

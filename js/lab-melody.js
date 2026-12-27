@@ -186,7 +186,7 @@
         if (round >= rounds.length) {
           done = true; render();
           if (allFirst) game.bonus(c.id, 0);
-          ctx.guide.say(res.message + ' Four key signatures decoded. You can tell a key at a glance now.', 'cheer');
+          ctx.guide.say(res.message + ' Four key signatures decoded. You can find a major key from its signature now.', 'cheer');
           game.complete(c.id);
           return;
         }

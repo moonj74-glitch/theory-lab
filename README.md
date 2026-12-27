@@ -11,6 +11,13 @@ Every sound is synthesized live with the Web Audio API; all artwork is original 
 - Tap **Power up the lab** to start sound (browsers, especially iPhone Safari, only allow audio after a tap).
   **Start without sound** runs the lab in visual mode.
 
+## 1.2.9 (test version, not published)
+
+Two wordings that were left, found by Perplexity's independent review of 1.2.8 on December 27, 2026 (repaired by Claude, Opus 5.6, claude-opus-5-6). Only words change; what counts as right has not changed.
+
+- Backbeat: a snare on beat 1 or 3 "bumps into the kick" only when a kick really is there. Without one, the guide says that the snare does not go on that beat here.
+- Key Signatures: the right answer and the last cheer now say "major key" too, because a signature alone also fits the relative minor.
+
 ## 1.2.8 (test version, not published)
 
 Six wordings that were not quite true, found by the fact check of December 26, 2026 (Claude, Opus 5.6, claude-opus-5-6). Only words change; what counts as right has not changed.
