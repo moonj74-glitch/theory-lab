@@ -4183,6 +4183,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       b.classList.toggle('sel', sel);
       if (self.mode === 'select') b.setAttribute('aria-pressed', sel ? 'true' : 'false'); else b.removeAttribute('aria-pressed');
       ['root', 'good', 'oops', 'hint'].forEach(function (c) { b.classList.toggle('mark-' + c, self.marks[m] === c); });
+      if (self.marks[m] === 'hint') b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
     });
   };
   /** badges: {midi: text} — small counters drawn on keys (used for half-step counting). */
