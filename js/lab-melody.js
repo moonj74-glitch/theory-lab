@@ -232,13 +232,16 @@
         if (res.byStep) game.bonus(c.id, 1);
         misses = 0; st.kb.setMarks({}); st.kb.flash(m, 'good');
         ending = m; busy = true; render();
+        if (round + 1 === rounds.length) {
+          if (allFirst) game.bonus(c.id, 0);
+          game.earn(c.id);
+        }
         ctx.guide.say(res.message + (res.byStep ? ' And you landed by step, the smoothest way home.' : ''), 'cheer');
         var dur = playSeq(audio, t.notes.concat([m]), 0.36);
         ctx.later(function () {
           busy = false; ending = null; round++;
           if (round >= rounds.length) {
             done = true; render();
-            if (allFirst) game.bonus(c.id, 0);
             ctx.guide.say('Four tunes brought home. Your ears know where the tonic lives.', 'cheer');
             game.complete(c.id);
             return;
