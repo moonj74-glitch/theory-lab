@@ -47,6 +47,17 @@
   }
 
   var warnedSaveFailure = false;
+  var provisional = null;
+  // A score calculated while storage was inaccessible is not authoritative.
+  // Discard only its provisional effects when another tab scored that day.
+  function reconcileDaily(stored) {
+    if (!provisional || stored.daily.lastDate < provisional.key) return;
+    state.daily = provisional.before;
+    provisional.badges.forEach(function (id) {
+      if (!stored.achievements[id]) delete state.achievements[id];
+    });
+    provisional = null;
+  }
   /** Normal saves union progress from open tabs that loaded the same save generation. */
   function saveNow() {
     clearTimeout(saveTimer); saveTimer = null;
@@ -56,11 +67,13 @@
       // Stars merged from another tab were already celebrated there; never toast their unlocks again. A star just earned in
       // this tab still is to be: only the difference the merge makes is counted here.
       var mine = P.totalStars(state);
+      reconcileDaily(stored);
       S.mergeInto(state, stored);
       rewardedStars += P.totalStars(state) - mine;
     }
     var onlyHere = store.onlyInThisTab();
     if (store.save(state)) {
+      provisional = null;
       if (onlyHere) ui.toast('Saving works again. Everything from this visit is now saved on this device.', { icon: '✓', ms: 6000 });
       warnedSaveFailure = false;
       mentionOtherProgress();
@@ -82,6 +95,7 @@
       return false;
     }
     clearTimeout(saveTimer); saveTimer = null;
+    provisional = null;
     state = next; rememberLab(null);
     rewardedStars = P.totalStars(state);
     applyPrefs();
@@ -130,9 +144,73 @@
     P.newAchievements(state).forEach(function (id, i) {
       var a = P.achievement(id);
       state.achievements[id] = Date.now();
-      setTimeout(function () { notify('Achievement: ' + a.title, a.icon); audio.sfx('unlock'); }, rewardSink ? 0 : 400 + i * 700);
+      setTimeout(function () {
+        if (!state.achievements[id] || (provisional && provisional.badges.indexOf(id) >= 0)) return;
+        notify('Achievement: ' + a.title, a.icon); audio.sfx('unlock');
+      }, rewardSink ? 0 : 400 + i * 700);
     });
     saveSoon();
+  }
+  // A second renderer can still see yesterday's localStorage immediately after
+  // an exclusive transaction. Retain one expiring receipt, never a second save.
+  function dailyFallback(key, commit) {
+    var request;
+    try { request = root.indexedDB.open(S.KEY + '.daily-queue', 1); }
+    catch (e) { commit(); return; }
+    request.onupgradeneeded = function () { request.result.createObjectStore('queue'); };
+    request.onerror = request.onblocked = commit;
+    request.onsuccess = function () {
+      var db = request.result;
+      try {
+        var tx = db.transaction('queue', 'readwrite');
+        tx.onabort = commit;
+        var queue = tx.objectStore('queue');
+        queue.get(0).onsuccess = function (event) {
+          var prior = event.target.result, generation = store.generation();
+          var now = Date.now();
+          if (prior && prior.day === key && prior.generation === generation &&
+              prior.at <= now && now - prior.at < S.NOTE_MS) {
+            commit(true);
+          } else if (commit()) {
+            queue.put({ day: key, generation: generation, at: now }, 0);
+          }
+        };
+      } catch (e) { commit(); }
+      finally { db.close(); }
+    };
+  }
+  // Score at submission, never from the dismissible result animation. Serialize
+  // cooperating tabs where available; pagehide also flushes a queued submission.
+  function submitDaily(key, score, settled) {
+    var owner = state, finished = false;
+    function commit(alreadyScored) {
+      if (finished) return;
+      finished = true;
+      root.removeEventListener('pagehide', commit);
+      if (owner !== state || blockSave()) { settled(false); return; }
+      var saved = store.peek();
+      if (saved) { reconcileDaily(saved); S.mergeInto(state, saved); }
+      if (alreadyScored === true || state.daily.lastDate >= key) { settled(false); return; }
+      provisional = { key: key, before: state.daily, badges: [] };
+      state.daily = P.applyDaily(state.daily, key, score);
+      provisional.badges = P.newAchievements(state).filter(function (id) { return id === 'daily-perfect' || id === 'daily-3'; });
+      checkAchievements();
+      saveNow();
+      settled(true);
+      if (!/^#\/?daily/.test(root.location.hash)) refreshQuietly();
+      return !provisional && store.isPersistent();
+    }
+    root.addEventListener('pagehide', commit);
+    try {
+      if (root.navigator.locks) {
+        root.navigator.locks.request(S.KEY + '.daily', commit).catch(function (err) {
+          if (finished) throw err;
+          dailyFallback(key, commit);
+        });
+        return;
+      }
+    } catch (e) { /* local files or a restricted browser may deny locks */ }
+    dailyFallback(key, commit);
   }
   var rewardedStars = P.totalStars(state); // stars already celebrated, so unlocks never toast twice
   function rewardCheck() {
@@ -187,11 +265,7 @@
       if (quality === 'diminished' || quality === 'augmented') game.flag('oddChord');
       checkAchievements();
     },
-    dailyDone: function (key, score) {
-      state.daily = P.applyDaily(state.daily, key, score);
-      saveNow(); checkAchievements();
-      return state.daily;
-    },
+    dailyDone: submitDaily,
     earStreak: function (n) { if (n > state.stats.earBestStreak) { state.stats.earBestStreak = n; checkAchievements(); } },
     bonus: function (id, i) {
       var rec = ensureRecord(id);
@@ -983,6 +1057,7 @@
       var stored = store.peek();
       if (!stored) return;
       var before = progressSignature();
+      reconcileDaily(stored);
       S.mergeInto(state, stored); // keep this tab's settings and Sandbox
       rewardedStars = Math.max(rewardedStars, P.totalStars(state));
       updateTopbar();

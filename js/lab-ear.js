@@ -334,7 +334,16 @@
       renderProgress(); renderViz();
       if (daily) {
         ctx.guide.say(res.message, res.correct ? 'excited' : 'think');
-        if (pos === plan.length - 1) { ctx.later(finishDaily, 900); return; }
+        if (pos === plan.length - 1) {
+          var result = function (scored) {
+            if (!ctx.stage.isConnected) return;
+            daily.practice = !scored;
+            ctx.later(finishDaily, 900);
+          };
+          if (daily.practice) result(false);
+          else game.dailyDone(daily.key, score, result);
+          return;
+        }
         nextBtn.hidden = false; nextBtn.focus();
         return;
       }
@@ -361,7 +370,7 @@
     }
     function finishDaily() {
       // Practice runs never change today's score, the streak or the best score.
-      var rec = daily.practice ? game.state().daily : game.dailyDone(daily.key, score);
+      var rec = game.state().daily;
       ui.clear(panel);
       panel.appendChild(h('div', { class: 'daily-result' },
         h('h2', {}, (daily.practice ? 'Practice score: ' : 'Today’s score: ') + score + ' of ' + plan.length),

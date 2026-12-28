@@ -464,6 +464,10 @@
         var next = state;
         if (stored.current) {
           next = mergeStates(stored.state, state);
+          // A preference save from another tab must not replace the scored run.
+          if (stored.state.daily.lastDate && stored.state.daily.lastDate === next.daily.lastDate) {
+            next.daily.lastScore = stored.state.daily.lastScore;
+          }
           PREFS.forEach(function (part) { // a setting nobody changed here keeps the stored value
             Object.keys(next[part]).forEach(function (k) {
               if (kept(part, k, state)) next[part][k] = stored.state[part][k];
@@ -480,7 +484,10 @@
           continue;
         }
         if (storage === real) { persistent = true; writeNote(storage, text); }
-        if (stored.current) mergeInto(state, stored.state);
+        if (stored.current) {
+          mergeInto(state, stored.state);
+          state.daily.lastScore = next.daily.lastScore;
+        }
         // Only a real save counts as stored: what went to this tab's own memory still has to reach the device later.
         if (storage === real || !real) seenPrefs = prefsOf(state);
         return true;
@@ -586,6 +593,7 @@
     function realGeneration() { return detached ? detached.replacement : activeReplacement; }
 
     var api = {
+      generation: function () { return activeReplacement; },
       load: load, save: save, replace: replace, reset: reset,
       unreadableCopies: unreadableCopies,
       recoveryBlocked: function () { return recoveryBlocked; },
