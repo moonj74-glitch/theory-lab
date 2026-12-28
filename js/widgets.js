@@ -90,7 +90,7 @@
       if (openModals[openModals.length - 1] !== api) return;
       if (e.key === 'Escape' && o.dismissible !== false) { e.preventDefault(); close('escape'); }
       if (e.key === 'Tab') {
-        var f = dialog.querySelectorAll('button, [href], input, select, [tabindex]:not([tabindex="-1"])');
+        var f = stops();
         if (!f.length) return;
         var first = f[0]; var last = f[f.length - 1];
         if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -101,8 +101,15 @@
     rootEl.appendChild(wrap);
     var api = { close: close, el: dialog };
     openModals.push(api);
-    var focusTarget = dialog.querySelector('.btn-primary') || dialog.querySelector('button, input');
-    if (focusTarget) setTimeout(function () { focusTarget.focus(); }, 20);
+    function stops() {
+      return Array.prototype.filter.call(dialog.querySelectorAll('button, [href], input, select, textarea, [tabindex]'),
+        function (e) { return !e.disabled && e.tabIndex >= 0 && e.getClientRects().length && !e.closest('[inert]'); });
+    }
+    setTimeout(function () {
+      if (openModals[openModals.length - 1] !== api) return;
+      var list = stops(), focusTarget = list.filter(function (e) { return e.classList.contains('btn-primary'); })[0] || list[0];
+      if (focusTarget) focusTarget.focus();
+    }, 20);
     return api;
   }
   function modalOpen() { return openModals.length > 0; }
