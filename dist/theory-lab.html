@@ -4042,7 +4042,12 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   /** Shows a faint outline of another pattern (used to reveal an Echo Beats target). */
   BeatGrid.prototype.setGhost = function (p) {
     var self = this;
-    C.GRID_ROWS.forEach(function (r) { self.cells[r.id].forEach(function (b, i) { b.classList.toggle('ghost', !!(p && p[r.id][i])); }); });
+    C.GRID_ROWS.forEach(function (r) { self.cells[r.id].forEach(function (b, i) {
+      var target = !!(p && p[r.id][i]);
+      b.classList.toggle('ghost', target);
+      if (p) b.setAttribute('aria-current', target ? 'true' : 'false');
+      else b.removeAttribute('aria-current');
+    }); });
   };
   BeatGrid.prototype.setMeter = function (meter) {
     var steps = T.gridSteps(meter); var old = this.pattern; var p = C.emptyPattern(steps);
