@@ -6901,7 +6901,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     if (!state.seenIntro) {
       msg = 'Welcome to Theory Lab! I’m Fizz, your lab assistant. Every station here teaches music by letting you mess with sound. Start anywhere: there’s no wrong order, and no penalty for wrong answers.';
       state.seenIntro = true; saveSoon();
-    } else if (doneAll === C.LIST.length) msg = 'Every challenge complete. Hunt down the remaining bonus stars, or go make noise in the Sandbox.';
+    } else if (stars === P.MAX_STARS) msg = 'Every challenge complete.';
+    else if (doneAll === C.LIST.length) msg = 'Every challenge complete. Hunt down the remaining bonus stars, or go make noise in the Sandbox.';
     else msg = 'Welcome back, ' + rank.name + '. ' + (sugg ? 'Next up: ' + sugg.id + ', ' + sugg.title + '.' : '');
     var guide = new ui.Guide('fizz', doneAll ? 'excited' : 'happy', msg);
     var next = rank.next;
