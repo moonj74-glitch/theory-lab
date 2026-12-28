@@ -58,7 +58,13 @@ const { cacheName } = require('./cache-name.js');
 const SW = path.join(ROOT, 'sw.js');
 const sw = fs.readFileSync(SW, 'utf8');
 const name = cacheName(sw);
-const stamped = sw.replace(/var CACHE = '[^':]+:'/, "var CACHE = '" + name + ":'");
+const inputs = /var FILES = \[([\s\S]*?)\];/.exec(sw)[1].match(/'\.\/[^']*'/g);
+const hashes = inputs.map(token => {
+  const file = token.slice(3, -1) || 'index.html';
+  return 'sha256-' + require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, file))).digest('base64');
+});
+const stamped = sw.replace(/var CACHE = '[^':]+:'/, "var CACHE = '" + name + ":'")
+  .replace(/var INTEGRITY = \[[^;]*\];/, 'var INTEGRITY = ' + JSON.stringify(hashes) + ';');
 if (!stamped.includes("'" + name + ":'")) throw new Error('sw.js has no cache name to stamp');
 if (stamped !== sw) fs.writeFileSync(SW, stamped);
 console.log('Offline cache name: ' + name);
