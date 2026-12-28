@@ -378,6 +378,7 @@
   }
   function go(hash) { if (root.location.hash === hash) route(); else root.location.hash = hash; }
   function route() {
+    pendingRefresh = false;
     ui.closeAllModals();
     runCleanups();
     var hash = root.location.hash || '#hub';
@@ -402,13 +403,15 @@
   /** What the menu screens show: when it changes after another tab saves, they are redrawn. */
   function progressSignature() {
     return [P.totalStars(state), P.doneCount(state), Object.keys(state.achievements).length,
-      state.daily.lastDate, state.daily.streak, state.stats.chordsFound.length].join('|');
+      state.daily.lastDate, state.daily.lastScore, state.daily.streak, state.stats.chordsFound.length, lastLab].join('|');
   }
   /** Redraws a menu screen (hub, lab list, notebook, trophies) in place after a cross-tab merge.
    *  A challenge, the Sandbox or the Daily Experiment is never re-mounted mid-round, and an open
    *  window is left alone. Scroll position and keyboard focus stay where they were. */
+  var pendingRefresh = false;
   function refreshQuietly() {
-    if (/^#\/?(play|sandbox|daily)/.test(root.location.hash) || ui.modalOpen()) return;
+    if (/^#\/?(play|sandbox|daily)/.test(root.location.hash)) return;
+    if (ui.modalOpen()) { pendingRefresh = true; return; }
     var y = root.pageYOffset || 0;
     var a = doc.activeElement; var mark = null;
     if (a && a !== view && view.contains(a)) {
@@ -1073,7 +1076,15 @@
     }
     view = doc.getElementById('view');
     buildTopbar();
+    doc.addEventListener('tl-modal-closed', function () {
+      if (pendingRefresh) refreshQuietly();
+    });
     root.addEventListener('storage', function (e) {
+      if (e.key === LAST_LAB_KEY) {
+        var lab = P.LAB_IDS.indexOf(e.newValue) >= 0 ? e.newValue : null;
+        if (lab !== lastLab) { lastLab = lab; refreshQuietly(); }
+        return;
+      }
       if (typeof e.key !== 'string' || (e.key !== S.KEY && e.key.indexOf(S.NOTE_PREFIX) !== 0)) return;
       store.sync(); // two tabs that save in the same instant can miss each other
       if (blockSave()) return;

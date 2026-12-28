@@ -91,6 +91,7 @@
       openModals = openModals.filter(function (m) { return m !== api; });
       if (prevFocus && prevFocus.focus && doc.body.contains(prevFocus)) { try { prevFocus.focus(); } catch (e) { /* ignore */ } }
       if (o.onClose) o.onClose(reason);
+      if (!openModals.length) doc.dispatchEvent(new Event('tl-modal-closed'));
     };
     var actions = (o.actions || []).map(function (a) {
       return h('button', {
