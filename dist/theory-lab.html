@@ -5749,7 +5749,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       var rec = game.state().daily;
       ui.clear(panel);
       panel.appendChild(h('div', { class: 'daily-result' },
-        h('h2', {}, (daily.practice ? 'Practice score: ' : 'Today’s score: ') + score + ' of ' + plan.length),
+        h('h2', { tabindex: '-1' }, (daily.practice ? 'Practice score: ' : 'Today’s score: ') + score + ' of ' + plan.length),
         h('div', { class: 'ear-dots big', 'aria-hidden': 'true' }, plan.map(function (p) { return h('span', { class: 'dot ' + (p.right ? 'on' : 'miss') }); })),
         h('ul', { class: 'records' },
           h('li', {}, 'Day streak: ', h('strong', {}, rec.streak + (rec.streak === 1 ? ' day' : ' days'))),
@@ -5760,6 +5760,9 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         h('div', { class: 'modal-actions' },
           h('button', { type: 'button', class: 'btn btn-primary', id: 'daily-again', onclick: function () { TL.app.route(); } }, 'Practice again'),
           h('a', { class: 'btn btn-ghost', href: '#hub' }, 'Back to the lab'))));
+      var heading = panel.querySelector('.daily-result h2');
+      if (ui.modalOpen()) ui.announce(heading.textContent);
+      else heading.focus();
       audio.sfx(score >= 5 ? 'fanfare' : 'good');
       if (score >= 5) ui.confetti();
       ctx.guide.say(score === plan.length ? 'A perfect day in the lab!' : score >= 4 ? 'Strong work. See you tomorrow for a fresh set.' : 'Every puzzle is practice. Come back tomorrow and the streak keeps growing.', score >= 4 ? 'cheer' : 'happy');
