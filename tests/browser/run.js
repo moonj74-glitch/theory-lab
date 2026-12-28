@@ -846,7 +846,16 @@ test('offline install package: service worker caches the app and it reloads offl
   await page.goto(BASE + '/index.html');
   const ok = await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   assert(ok, 'service worker ready');
-  await page.waitForFunction(() => caches.open('theory-lab-1.1.1').then(c => c.keys()).then(k => k.length >= 20));
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const name = require('../../tools/cache-name').cacheName(sw);
+  const files = /var FILES = \[([\s\S]*?)\];/.exec(sw)[1].match(/'\.\/[^']*'/g).map(s => s.slice(1, -1));
+  const cached = await page.evaluate(async prefix => {
+    const reg = await navigator.serviceWorker.ready;
+    const keys = (await caches.keys()).filter(k => k.startsWith(prefix + ':') && k.endsWith(':' + reg.scope));
+    if (keys.length !== 1) return [];
+    return (await (await caches.open(keys[0])).keys()).map(req => req.url).sort();
+  }, name);
+  eq(cached.join('|'), files.map(f => new URL(f, BASE + '/').href).sort().join('|'), 'current build and full cached file list');
   const manifest = await page.evaluate(() => fetch('manifest.webmanifest').then(r => r.json()));
   eq(manifest.display, 'standalone', 'manifest says standalone');
   await context.setOffline(true);
