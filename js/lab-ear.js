@@ -327,7 +327,7 @@
         var good = optionsBox.querySelector('[data-value="' + rightValue() + '"]');
         if (good) good.classList.add('right');
       }
-      game.earStreak(s.streak);
+      if (!daily) game.earStreak(s.streak);
       if (daily) plan[pos].right = res.correct;
       else cfg.bonus(round, res, s, game, c.id);
       var btns = optionsBox.querySelectorAll('button'); for (var i = 0; i < btns.length; i++) btns[i].disabled = true;
