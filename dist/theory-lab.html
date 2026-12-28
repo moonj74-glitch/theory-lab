@@ -5969,7 +5969,14 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       st.task.appendChild(h('div', { class: 'task-title' }, h('span', {}, 'Key signature ' + (round + 1) + ' of 4: ', h('b', { class: 'target-name' }, C.sigWords(sig)))));
       var steps = C.sigAccidentals(sig).map(function (a) { return { label: a.name, got: found.indexOf(a.pc) >= 0 }; });
       steps.push({ label: 'home', got: false });
-      st.task.appendChild(chord.chips(steps, phase === 'find' ? found.length : steps.length - 1, function (s, i, state) { return state === 'done' ? '✓ ' + s.label : i === steps.length - 1 ? 'Home note?' : '?'; }));
+      // Unlike ordered challenges, any still-missing item is a valid next choice.
+      st.task.appendChild(h('ol', { class: 'chips' }, steps.map(function (step, i) {
+        var home = i === steps.length - 1;
+        var active = !step.got && (home === (phase === 'home'));
+        return h('li', { class: 'chip ' + (step.got ? 'done' : active ? 'now' : 'next'),
+          'aria-current': home && active ? 'step' : null },
+          step.got ? '✓ ' + step.label : home ? 'Home note?' : '?');
+      })));
     }
     render();
     ctx.guide.say(c.intro + ' First: ' + C.sigWords(rounds[0]) + '.', 'happy');
