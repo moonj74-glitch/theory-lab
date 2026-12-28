@@ -288,7 +288,7 @@
       cfg.options(round).forEach(function (o) {
         optionsBox.appendChild(h('button', {
           type: 'button', class: 'btn btn-answer', 'data-value': o.value, disabled: answered,
-          'aria-label': o.node ? 'Card ' + o.value : null,
+          'aria-label': o.node ? 'Card ' + o.value + ': ' + o.node.querySelector('.rm-notes').getAttribute('aria-label') : null,
           onclick: function () { answer(o.value, this); }
         }, o.node || o.label));
       });
