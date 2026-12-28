@@ -313,6 +313,7 @@
         ctx.guide.say(res.message, 'excited');
         return;
       }
+      var previousLevel = s.level;
       answered = true; revealed = true;
       if (res.correct) {
         s.correct++; s.streak++; score++;
@@ -348,7 +349,7 @@
         nextBtn.hidden = false; nextBtn.focus();
         return;
       }
-      var extra = res.correct ? '' : (cfg.adaptive ? ' No penalty: the next sound is a little easier.' : ' No penalty, just listen for it next time.');
+      var extra = res.correct ? '' : (s.level < previousLevel ? ' No penalty: the next sound is a little easier.' : ' No penalty, just listen for it next time.');
       ctx.guide.say(res.message + extra, res.correct ? 'excited' : 'think');
       nextBtn.hidden = false;
       if (s.correct >= c.need && !s.completed) {
