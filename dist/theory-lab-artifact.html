@@ -5585,7 +5585,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
 
     var dots = h('div', { class: 'ear-dots', 'aria-hidden': 'true' });
     var count = h('div', { class: 'ear-count' });
-    var question = h('h3', { class: 'ear-q' });
+    var question = h('h3', { class: 'ear-q', tabindex: '-1' });
     var listen = h('div', { class: 'listen' });
     var optionsBox = h('div', { class: 'ear-options', role: 'group', 'aria-label': 'Answers' });
     var vizBox = h('div', { class: 'viz' });
@@ -5677,6 +5677,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         round.step = res.next;
         audio.sfx('good');
         renderOptions();
+        optionsBox.querySelector('button').focus();
         ctx.guide.say(res.message, 'excited');
         return;
       }
@@ -5724,6 +5725,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       } else nextBtn.focus();
     }
     function newRound() {
+      var advancing = !!round;
       if (daily) {
         pos++;
         cfg = CONFIGS[plan[pos].type];
@@ -5734,7 +5736,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       renderListen(); renderOptions(); renderViz(); renderProgress();
       if (audio.canPlay()) ctx.later(function () { playRound('both'); }, 350);
       if (daily) ctx.guide.say(DAILY_NAMES[plan[pos].type] + ': ' + cfg.question(round), 'happy');
-      else if (s.correct > 0 || s.streak > 0) ctx.guide.say(cfg.question(round), 'happy');
+      else if (advancing) ctx.guide.say(cfg.question(round), 'happy');
+      if (advancing) question.focus();
     }
     function finishDaily() {
       // Practice runs never change today's score, the streak or the best score.
@@ -7223,7 +7226,12 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     if (next) actions.push({ label: 'Next: ' + next.title + ' →', primary: true, id: 'next-challenge', onClick: function () { go('#play-' + next.id); } });
     else actions.push({ label: 'Back to ' + C.LABS[c.lab].name, primary: true, id: 'to-lab', onClick: function () { go('#lab-' + c.lab); } });
     actions.push({ label: 'Replay', id: 'replay', onClick: function () { route(); } });
-    actions.push({ label: c.lab === 'ear' ? 'Keep listening' : 'Keep playing', id: 'keep-playing' });
+    actions.push({ label: c.lab === 'ear' ? 'Keep listening' : 'Keep playing', id: 'keep-playing',
+      onClick: function (api) {
+        api.close('keep');
+        var nextRound = view.querySelector('.next-round:not([hidden])');
+        if (nextRound) nextRound.focus();
+      } });
     rewardSink = rewards;
     var tb = doc.getElementById('toasts'); if (tb) ui.clear(tb); // the completion screen takes over
     ui.modal({ title: c.id + ' complete: ' + c.title, art: art.character(HOSTS[c.lab], 'cheer'), body: body, actions: actions, cls: 'complete',

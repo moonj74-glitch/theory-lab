@@ -217,7 +217,7 @@
 
     var dots = h('div', { class: 'ear-dots', 'aria-hidden': 'true' });
     var count = h('div', { class: 'ear-count' });
-    var question = h('h3', { class: 'ear-q' });
+    var question = h('h3', { class: 'ear-q', tabindex: '-1' });
     var listen = h('div', { class: 'listen' });
     var optionsBox = h('div', { class: 'ear-options', role: 'group', 'aria-label': 'Answers' });
     var vizBox = h('div', { class: 'viz' });
@@ -309,6 +309,7 @@
         round.step = res.next;
         audio.sfx('good');
         renderOptions();
+        optionsBox.querySelector('button').focus();
         ctx.guide.say(res.message, 'excited');
         return;
       }
@@ -356,6 +357,7 @@
       } else nextBtn.focus();
     }
     function newRound() {
+      var advancing = !!round;
       if (daily) {
         pos++;
         cfg = CONFIGS[plan[pos].type];
@@ -366,7 +368,8 @@
       renderListen(); renderOptions(); renderViz(); renderProgress();
       if (audio.canPlay()) ctx.later(function () { playRound('both'); }, 350);
       if (daily) ctx.guide.say(DAILY_NAMES[plan[pos].type] + ': ' + cfg.question(round), 'happy');
-      else if (s.correct > 0 || s.streak > 0) ctx.guide.say(cfg.question(round), 'happy');
+      else if (advancing) ctx.guide.say(cfg.question(round), 'happy');
+      if (advancing) question.focus();
     }
     function finishDaily() {
       // Practice runs never change today's score, the streak or the best score.

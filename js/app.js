@@ -800,7 +800,12 @@
     if (next) actions.push({ label: 'Next: ' + next.title + ' →', primary: true, id: 'next-challenge', onClick: function () { go('#play-' + next.id); } });
     else actions.push({ label: 'Back to ' + C.LABS[c.lab].name, primary: true, id: 'to-lab', onClick: function () { go('#lab-' + c.lab); } });
     actions.push({ label: 'Replay', id: 'replay', onClick: function () { route(); } });
-    actions.push({ label: c.lab === 'ear' ? 'Keep listening' : 'Keep playing', id: 'keep-playing' });
+    actions.push({ label: c.lab === 'ear' ? 'Keep listening' : 'Keep playing', id: 'keep-playing',
+      onClick: function (api) {
+        api.close('keep');
+        var nextRound = view.querySelector('.next-round:not([hidden])');
+        if (nextRound) nextRound.focus();
+      } });
     rewardSink = rewards;
     var tb = doc.getElementById('toasts'); if (tb) ui.clear(tb); // the completion screen takes over
     ui.modal({ title: c.id + ' complete: ' + c.title, art: art.character(HOSTS[c.lab], 'cheer'), body: body, actions: actions, cls: 'complete',
