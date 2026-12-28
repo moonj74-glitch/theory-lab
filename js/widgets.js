@@ -21,6 +21,25 @@
       else el.setAttribute(k, v === true ? '' : String(v));
     });
     for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+    if (attrs.role === 'radio') {
+      el.tabIndex = attrs['aria-checked'] === 'true' ? 0 : -1;
+      if (attrs['data-meter']) el.setAttribute('aria-label', attrs['data-meter'] + ' time');
+    }
+    if (attrs.role === 'radiogroup') {
+      el.addEventListener('click', function () {
+        Array.prototype.forEach.call(el.children, function (b) { b.tabIndex = b.getAttribute('aria-checked') === 'true' ? 0 : -1; });
+      });
+      el.addEventListener('keydown', function (e) {
+        var dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!dir || e.altKey || e.ctrlKey || e.metaKey) return;
+        var choices = el.querySelectorAll('[role=radio]:not(:disabled)');
+        var i = Array.prototype.indexOf.call(choices, e.target);
+        if (i < 0) return;
+        e.preventDefault();
+        var next = choices[(i + dir + choices.length) % choices.length];
+        next.focus(); next.click();
+      });
+    }
     return el;
   }
   function append(el, c) {

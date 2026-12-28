@@ -136,7 +136,11 @@
       var seg = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Key for chord pads' });
       Object.keys(PAD_KEYS).forEach(function (k) {
         seg.appendChild(h('button', { type: 'button', role: 'radio', class: 'seg' + (k === sb.padKey ? ' on' : ''), 'aria-checked': k === sb.padKey ? 'true' : 'false', 'data-padkey': k,
-          onclick: function () { sb.padKey = k; game.saveSoon(); renderPads(); } }, h('span', { class: 'seg-text' }, k)));
+          onclick: function () {
+            var keep = document.activeElement === this;
+            sb.padKey = k; game.saveSoon(); renderPads();
+            if (keep) padsBox.querySelector('[aria-checked="true"]').focus();
+          } }, h('span', { class: 'seg-text' }, k)));
       });
       var row = h('div', { class: 'deg-cards pads' });
       C.DEGREES.forEach(function (dg) {

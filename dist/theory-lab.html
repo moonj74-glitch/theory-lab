@@ -3794,6 +3794,25 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       else el.setAttribute(k, v === true ? '' : String(v));
     });
     for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+    if (attrs.role === 'radio') {
+      el.tabIndex = attrs['aria-checked'] === 'true' ? 0 : -1;
+      if (attrs['data-meter']) el.setAttribute('aria-label', attrs['data-meter'] + ' time');
+    }
+    if (attrs.role === 'radiogroup') {
+      el.addEventListener('click', function () {
+        Array.prototype.forEach.call(el.children, function (b) { b.tabIndex = b.getAttribute('aria-checked') === 'true' ? 0 : -1; });
+      });
+      el.addEventListener('keydown', function (e) {
+        var dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!dir || e.altKey || e.ctrlKey || e.metaKey) return;
+        var choices = el.querySelectorAll('[role=radio]:not(:disabled)');
+        var i = Array.prototype.indexOf.call(choices, e.target);
+        if (i < 0) return;
+        e.preventDefault();
+        var next = choices[(i + dir + choices.length) % choices.length];
+        next.focus(); next.click();
+      });
+    }
     return el;
   }
   function append(el, c) {
@@ -5229,10 +5248,12 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     });
     function setKey(pc) {
       if (busy) return;
+      var keepKey = keySeg.contains(document.activeElement);
       keyPc = pc; slot = 0; built = [];
       minorUsed = false; wrongs = 0; st.kb.setMarks({}); // the hint and the minor chord belonged to the old key
       Array.prototype.forEach.call(keySeg.children, function (b) { var on = b.getAttribute('data-key') === T.rootName(pc, 'major'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
       renderTask();
+      if (keepKey) keySeg.querySelector('[aria-checked="true"]').focus();
       ctx.guide.say('Key of ' + T.rootName(pc, 'major') + ' major. The chord cards now show its six chords. This progression starts over in the new key.', 'happy');
     }
     function voice(rootPc, quality) {
@@ -6314,7 +6335,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       var seg = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Key for chord pads' });
       Object.keys(PAD_KEYS).forEach(function (k) {
         seg.appendChild(h('button', { type: 'button', role: 'radio', class: 'seg' + (k === sb.padKey ? ' on' : ''), 'aria-checked': k === sb.padKey ? 'true' : 'false', 'data-padkey': k,
-          onclick: function () { sb.padKey = k; game.saveSoon(); renderPads(); } }, h('span', { class: 'seg-text' }, k)));
+          onclick: function () {
+            var keep = document.activeElement === this;
+            sb.padKey = k; game.saveSoon(); renderPads();
+            if (keep) padsBox.querySelector('[aria-checked="true"]').focus();
+          } }, h('span', { class: 'seg-text' }, k)));
       });
       var row = h('div', { class: 'deg-cards pads' });
       C.DEGREES.forEach(function (dg) {

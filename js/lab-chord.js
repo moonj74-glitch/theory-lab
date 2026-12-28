@@ -440,10 +440,12 @@
     });
     function setKey(pc) {
       if (busy) return;
+      var keepKey = keySeg.contains(document.activeElement);
       keyPc = pc; slot = 0; built = [];
       minorUsed = false; wrongs = 0; st.kb.setMarks({}); // the hint and the minor chord belonged to the old key
       Array.prototype.forEach.call(keySeg.children, function (b) { var on = b.getAttribute('data-key') === T.rootName(pc, 'major'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
       renderTask();
+      if (keepKey) keySeg.querySelector('[aria-checked="true"]').focus();
       ctx.guide.say('Key of ' + T.rootName(pc, 'major') + ' major. The chord cards now show its six chords. This progression starts over in the new key.', 'happy');
     }
     function voice(rootPc, quality) {
