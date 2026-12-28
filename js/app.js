@@ -786,7 +786,8 @@
     ui.confetti();
     var lines = h('ul', { class: 'bonus-list' });
     c.bonus.forEach(function (b, i) {
-      lines.appendChild(h('li', { class: rec.bonus[i] ? 'got' : '' }, h('span', { class: 'bonus-check', 'aria-hidden': 'true' }, rec.bonus[i] ? '★' : '☆'), h('span', {}, b)));
+      lines.appendChild(h('li', { class: rec.bonus[i] ? 'got' : '' }, h('span', { class: 'bonus-check', 'aria-hidden': 'true' }, rec.bonus[i] ? '★' : '☆'), h('span', {}, b),
+        h('span', { class: 'sr-only' }, rec.bonus[i] ? ' (earned)' : ' (not yet)')));
     });
     var rewards = h('ul', { class: 'reward-list' });
     var body = h('div', {},
