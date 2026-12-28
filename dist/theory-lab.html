@@ -2750,7 +2750,10 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
 
     function load() {
       var stored;
-      try { stored = look(backend); } catch (e) { lastStatus = 'unavailable'; return defaultState(); }
+      try { stored = look(backend); } catch (e) {
+        // A transient first read must not turn an existing profile into a new one.
+        try { stored = look(backend); } catch (again) { lastStatus = 'unavailable'; return defaultState(); }
+      }
       activeReplacement = stored.replacement;
       var state = defaultState();
       if (stored.text == null) lastStatus = persistent ? 'new' : 'unavailable';
