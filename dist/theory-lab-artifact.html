@@ -731,7 +731,9 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
 </style>
 <header id="topbar" class="topbar"></header>
   <main id="view" tabindex="-1"></main>
-  <div id="splash" class="splash" role="dialog" aria-modal="true" aria-label="Start Theory Lab"></div>
+  <div id="splash" class="splash" role="dialog" aria-modal="true" aria-label="Start Theory Lab">
+    <a id="load-notice" href="">Reload</a>
+  </div>
   <div id="toasts" aria-live="polite"></div>
   <div id="live" class="sr-only" aria-live="polite"></div>
   <div id="modal-root"></div>
@@ -6437,6 +6439,12 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
  * completion, trophies, settings, saving and error handling. */
 (function (root) {
   'use strict';
+  // Do not open or reconcile a save with only part of the game loaded.
+  var deps = root.TL, sheet = root.document.querySelector('link[rel="stylesheet"][href="css/styles.css"]');
+  if (!deps || !deps.theory || !deps.challenges || !deps.progress || !deps.storage ||
+      !deps.AudioEngine || !deps.art || !deps.ui || !deps.widgets || !deps.labs ||
+      !deps.labs.rhythm || !deps.labs.chord || !deps.labs.ear || !deps.labs.melody ||
+      !deps.labs.sandbox || (sheet && !root.getComputedStyle(root.document.documentElement).getPropertyValue('--sky'))) return;
   var TL = root.TL; var T = TL.theory; var C = TL.challenges; var P = TL.progress; var S = TL.storage;
   var ui = TL.ui; var h = ui.h; var art = TL.art; var doc = root.document;
 

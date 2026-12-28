@@ -2,6 +2,12 @@
  * completion, trophies, settings, saving and error handling. */
 (function (root) {
   'use strict';
+  // Do not open or reconcile a save with only part of the game loaded.
+  var deps = root.TL, sheet = root.document.querySelector('link[rel="stylesheet"][href="css/styles.css"]');
+  if (!deps || !deps.theory || !deps.challenges || !deps.progress || !deps.storage ||
+      !deps.AudioEngine || !deps.art || !deps.ui || !deps.widgets || !deps.labs ||
+      !deps.labs.rhythm || !deps.labs.chord || !deps.labs.ear || !deps.labs.melody ||
+      !deps.labs.sandbox || (sheet && !root.getComputedStyle(root.document.documentElement).getPropertyValue('--sky'))) return;
   var TL = root.TL; var T = TL.theory; var C = TL.challenges; var P = TL.progress; var S = TL.storage;
   var ui = TL.ui; var h = ui.h; var art = TL.art; var doc = root.document;
 
