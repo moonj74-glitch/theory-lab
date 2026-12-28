@@ -291,6 +291,7 @@
       completing = id;
       earned = { id: id, first: !rec.done };
       rec.done = true; rec.plays++;
+      checkAchievements();
       saveNow();
       return earned;
     },
@@ -1048,6 +1049,11 @@
   }
   function boot() {
     applyPrefs();
+    // Older builds may have closed between recording a win and awarding it.
+    if (loadStatus === 'loaded' && P.newAchievements(state).length) {
+      P.newAchievements(state).forEach(function (id) { state.achievements[id] = Date.now(); });
+      saveNow();
+    }
     view = doc.getElementById('view');
     buildTopbar();
     root.addEventListener('storage', function (e) {
