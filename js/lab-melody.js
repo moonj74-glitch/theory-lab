@@ -304,6 +304,7 @@
         if (shape.steps && shape.leaps) game.bonus(c.id, 0);
         if (passing.length) game.bonus(c.id, 1);
         game.flag('songwriter');
+        if (round + 1 === C.COMPOSE_ROUNDS.length) game.earn(c.id);
         busy = true;
         ctx.guide.say(res.message + madePassing + ' Here it is with the chords.', 'cheer');
         var dur = playback(true);
