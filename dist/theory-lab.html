@@ -6428,6 +6428,15 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
   }
 
   var warnedSaveFailure = false;
+  var retrySave = null, retryDelay = 600;
+  function retryDetached() {
+    if (retrySave || !store.onlyInThisTab()) return;
+    retrySave = setTimeout(function () {
+      retrySave = null;
+      if (store.onlyInThisTab()) saveNow();
+    }, retryDelay);
+    retryDelay = Math.min(30000, retryDelay * 2);
+  }
   var provisional = null;
   // A score calculated while storage was inaccessible is not authoritative.
   // Discard only its provisional effects when another tab scored that day.
@@ -6454,6 +6463,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     }
     var onlyHere = store.onlyInThisTab();
     if (store.save(state)) {
+      clearTimeout(retrySave); retrySave = null; retryDelay = 600;
       provisional = null;
       if (onlyHere) ui.toast('Saving works again. Everything from this visit is now saved on this device.', { icon: '✓', ms: 6000 });
       warnedSaveFailure = false;
@@ -6464,6 +6474,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         'Saved progress could not be set aside, so saving is paused to protect it. Settings can show the unreadable copy and export your current progress.' :
         'Progress could not be saved on this device. Use Settings to make a backup.', { icon: '⚠', ms: 9000 });
     }
+    retryDetached();
   }
   /** A reset or restore never drops what another tab saved in the meantime: it is in the undo copy. */
   function mentionOtherProgress() {
