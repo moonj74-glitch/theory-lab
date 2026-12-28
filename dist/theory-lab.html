@@ -5839,7 +5839,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var hide; var peek = 0;
     var peeks = 0; // only goes up, so an old timer never closes a newer look
     // Visual mode (or no sound): a hidden melody is shown for a few seconds instead of heard, so the memory star stays reachable.
-    function seeIt() { return !!game.settings().visual || !audio.canPlay(); }
+    function seeIt() { return !!game.settings().visual || game.isMuted() || !audio.canPlay(); }
     var st = chord.station(ctx, {
       mode: 'play',
       tools: function () {
@@ -5881,9 +5881,14 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       }
     });
     mels = C.melodyRounds(ctx.rng, st.kb.end);
+    game.onSetting(function (k) {
+      if (k !== 'visual' && k !== 'muted') return;
+      ctx.stage.querySelector('[data-action="hear-melody"]').textContent = seeIt() ? '▶ Show and play the melody' : '▶ Hear the melody';
+      if (hidden && !done) { if (seeIt()) hear(); else { peek = 0; render(); } }
+    });
     function hear() {
       if (done) return;
-      var len = playSeq(audio, mels[round], 0.45);
+      var len = game.isMuted() ? mels[round].length * 0.45 : playSeq(audio, mels[round], 0.45);
       if (hidden && seeIt()) {
         var mine = peek = ++peeks; render();
         ctx.later(function () { if (peek === mine) { peek = 0; render(); } }, len * 1000 + 2000);
