@@ -8,6 +8,20 @@ const P = require('../../js/progress.js');
 const S = require('../../js/storage.js');
 
 // ------------------------------------------------------------ theory
+test('the notes named for an interval are the two that are counted, and written as that interval (1.2.10)', () => {
+  const doubled = T.identify([60, 64, 72]);
+  assert.deepEqual([doubled.low, doubled.high, doubled.semitones, doubled.name], [60, 64, 4, 'Major 3rd']);
+  const wide = T.identify([60, 76]);
+  assert.deepEqual([wide.low, wide.high, wide.semitones], [60, 76, 16]);
+  assert.equal(T.intervalName(25), 'Half step + 2 octaves');
+  for (const [root, name] of [[60, 'E♭4'], [62, 'F4'], [64, 'G4'], [65, 'A♭4'], [67, 'B♭4']]) {
+    assert.match(C.checkInterval({ root, semitones: 3 }, root + 3).message, new RegExp('up to ' + name + ' is 3 half steps: a minor 3rd'));
+  }
+  assert.match(C.checkInterval({ root: 62, semitones: 4 }, 66).message, /D4 up to F♯4/);
+  const page = { TL: { theory: T } };
+  new Function('window', require('node:fs').readFileSync(require('node:path').join(__dirname, '../../js/art.js'), 'utf8')).call(page, page);
+  assert.match(page.TL.art.staff([{ name: 'B♯', midi: 60 }, { name: 'C♭', midi: 71 }, { name: 'G♯', midi: 68 }]), /B♯3, G♯4, C♭5/);
+});
 test('note names, pitch classes and frequencies', () => {
   assert.equal(T.noteName(60), 'C4');
   assert.equal(T.noteName(61), 'C♯4');
@@ -176,7 +190,7 @@ test('C3 Major Recipe statuses', () => {
   assert.equal(C.checkMajorRecipe([60, 64, 67], []).status, 'new');
   assert.equal(C.checkMajorRecipe([60, 64, 67], [0]).status, 'repeat');
   const minor = C.checkMajorRecipe([69, 72, 76], []);
-  assert.equal(minor.status, 'wrong'); assert.match(minor.message, /middle note \(C\) one half step to C♯/);
+  assert.equal(minor.status, 'wrong'); assert.match(minor.message, /third \(C\) one half step to C♯/);
   assert.equal(C.checkMajorRecipe([60, 64], []).status, 'partial');
   assert.equal(C.checkMajorRecipe([61, 65, 68], []).chord.name, 'D♭ major');
 });
@@ -185,8 +199,8 @@ test('C4 Mood Swing orders and advice', () => {
   assert.equal(orders.length, 4);
   assert.equal(orders[1].root, orders[2].root, 'order 3 is the major twin of order 2');
   assert.equal(C.checkOrder({ root: 2, quality: 'major' }, [62, 66, 69]).correct, true);
-  assert.match(C.checkOrder({ root: 2, quality: 'major' }, [62, 65, 69]).message, /raise the middle note, F, to F♯/);
-  assert.match(C.checkOrder({ root: 0, quality: 'minor' }, [60, 64, 67]).message, /lower the middle note, E, to E♭/);
+  assert.match(C.checkOrder({ root: 2, quality: 'major' }, [62, 65, 69]).message, /raise the third, F, to F♯/);
+  assert.match(C.checkOrder({ root: 0, quality: 'minor' }, [60, 64, 67]).message, /lower the third, E, to E♭/);
   assert.match(C.checkOrder({ root: 9, quality: 'minor' }, [64, 67, 71]).message, /The order is A minor/);
 });
 

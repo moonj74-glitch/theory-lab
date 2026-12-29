@@ -99,7 +99,7 @@
     {
       id: 'E1', lab: 'ear', n: 1, tool: 'pitch', need: 6, title: 'High or Low?',
       tagline: 'Hear which way the sound moves.',
-      intro: 'I will play two notes. Is the second one higher or lower than the first? The gaps get smaller as you improve. Replay them as often as you like.',
+      intro: 'I will play two notes. Is the second one higher or lower than the first? The gaps get smaller as you improve, and later the two can be the same. Replay them as often as you like.',
       goal: 'Get 6 comparisons right.',
       bonus: ['Get 4 right in a row.', 'Hear a single half step correctly (the smallest gap).'],
       notes: 'Pitch is how high or low a note sounds. A higher pitch vibrates faster. On a keyboard, notes get higher as you move right.'
@@ -118,7 +118,7 @@
       intro: 'Every interval has its own color. We start with two very different suspects, the octave and the perfect 5th. More suspects join as you go.',
       goal: 'Identify 6 intervals.',
       bonus: ['Get 3 right in a row.', 'Name an interval played as a chord (both notes at once).'],
-      notes: 'Octave: the same note, higher. Perfect 5th: open and hollow. Major 3rd: bright. Minor 3rd: darker. Whole step: one step up a scale.'
+      notes: 'Octave: the same note, higher. Perfect 5th: open and hollow. Major 3rd: bright. Minor 3rd: darker. Whole step: two half steps.'
     },
     {
       id: 'E4', lab: 'ear', n: 4, tool: 'diff', need: 5, title: 'Spot the Difference',
@@ -158,7 +158,7 @@
     {
       id: 'C6', lab: 'chord', n: 6, tool: 'song', title: 'Song Builder',
       tagline: 'Chord progressions are the skeleton of songs.',
-      intro: 'Every key has six friendly chords, numbered by where they start in the scale: I, ii, iii, IV, V and vi. Pick a key, build the chords on the cards and I will turn them into a song. The last song is yours to write.',
+      intro: 'Every major key has six friendly chords, numbered by where they start in the scale: I, ii, iii, IV, V and vi. Pick a key, build the chords on the cards and I will turn them into a song. The last song is yours to write.',
       goal: 'Build 3 progressions: the classic, the pop progression, and one of your own.',
       bonus: ['Use a minor chord (ii, iii or vi) in your own progression.', 'Finish a progression in a key other than C.'],
       notes: 'Uppercase numerals are major chords, lowercase are minor. I-IV-V-I is the backbone of blues, folk and rock. I-V-vi-IV turns up in a huge number of pop songs. Starting and ending on I makes a progression feel like it comes home.'
@@ -388,7 +388,7 @@
     var target = T.intervalName(round.semitones);
     var rootN = T.noteName(round.root);
     if (d === round.semitones) {
-      return { correct: true, message: 'Yes! ' + rootN + ' up to ' + T.noteName(midi) + ' is ' + T.halfSteps(d) + ': ' + article(lower(target)) + '.' };
+      return { correct: true, message: 'Yes! ' + rootN + ' up to ' + T.noteName(midi, d === 3 ? 'flat' : undefined) + ' is ' + T.halfSteps(d) + ': ' + article(lower(target)) + '.' };
     }
     if (d === 0) return { correct: false, message: 'That is the root itself. Climb to the right: ' + article(lower(target)) + ' is ' + T.halfSteps(round.semitones) + ' up.' };
     if (d < 0) return { correct: false, message: 'That note is below the root. These intervals climb upward, so head to the right of ' + rootN + '.' };
@@ -405,7 +405,7 @@
     var res = { status: 'partial', chord: id, message: '' };
     if (id.kind === 'empty') { res.status = 'empty'; res.message = 'Tap a key to choose a root. Any key works.'; return res; }
     if (id.kind === 'note') { res.message = 'Root: ' + T.pcName(id.pc) + '. Now count up 4 half steps (4 keys to the right) for the next note.'; return res; }
-    if (id.kind === 'octave') { res.message = 'That is the same note in two octaves. Pick a different second note.'; return res; }
+    if (id.kind === 'octave') { res.message = 'That is the same note in different octaves. Pick a different second note.'; return res; }
     if (id.kind === 'interval') {
       res.message = id.semitones === 4
         ? 'Major 3rd. Now add one more note 3 half steps above ' + T.pcName(id.high) + '.'
@@ -420,7 +420,7 @@
       }
       res.status = 'wrong';
       if (id.quality === 'minor') {
-        res.message = 'That is ' + id.name + ', which sounds darker. Raise the middle note (' + id.spelled[1] + ') one half step to ' + T.spellTriad(id.rootPc, 'major')[1] + ' and it turns major.';
+        res.message = 'That is ' + id.name + ', which sounds darker. Raise the third (' + id.spelled[1] + ') one half step to ' + T.spellTriad(id.rootPc, 'major')[1] + ' and it turns major.';
       } else {
         res.message = 'That is ' + id.name + ', an unusual chord. Nice discovery! For major, use root, +4, then +3.';
       }
@@ -450,7 +450,7 @@
     }
     if (id.kind === 'triad' && id.rootPc === order.root && (id.quality === 'major' || id.quality === 'minor')) {
       var fix = order.quality === 'minor' ? 'lower' : 'raise';
-      return { correct: false, chord: id, message: 'That is ' + id.name + '. To make it ' + order.quality + ', ' + fix + ' the middle note, ' + id.spelled[1] + ', to ' + spelled[1] + '.' };
+      return { correct: false, chord: id, message: 'That is ' + id.name + '. To make it ' + order.quality + ', ' + fix + ' the third, ' + id.spelled[1] + ', to ' + spelled[1] + '.' };
     }
     if (id.kind === 'triad') {
       return { correct: false, chord: id, message: 'That is ' + id.name + ' (' + id.spelled.join('-') + '). The order is ' + targetName + ': ' + spelled.join('-') + '.' };

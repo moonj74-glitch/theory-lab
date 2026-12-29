@@ -11,7 +11,14 @@ Every sound is synthesized live with the Web Audio API; all artwork is original 
 - Tap **Power up the lab** to start sound (browsers, especially iPhone Safari, only allow audio after a tap).
   **Start without sound** runs the lab in visual mode.
 
-## 1.2.9 (test version, not published)
+## 1.2.10 (test version)
+
+December 28, 2026. Claude, Opus 5.6 (claude-opus-5-6).
+
+- Twenty-one of Perplexity's repairs (job 15), read and taken in: achievements and the last answer of a challenge are kept when the page closes at once, a first failed read is tried again, a full storage is tried again by itself, two tabs cannot both score the Daily, and many for the keyboard and screen readers. Not taken: its new offline update, because players would stay on the old version until every tab is closed.
+- Music words corrected after its review: an interval played with doubled notes names the two notes that are counted (it could say "C4 to C5: 4 half steps"); C to E♭ is written as the minor third it is; the picture text for B♯ and C♭ has the right octave; "third" in place of "middle note" where a chord may be turned; a whole step is two half steps; six friendly chords in every major key; "or the same" when that is one of the answers.
+
+## 1.2.9 (test version)
 
 Two wordings that were left, found by Perplexity's independent review of 1.2.8 on December 27, 2026 (repaired by Claude, Opus 5.6, claude-opus-5-6). Only words change; what counts as right has not changed.
 

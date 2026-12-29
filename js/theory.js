@@ -97,7 +97,7 @@
     var s = Math.abs(Math.round(semitones));
     if (s <= 12) return INTERVALS[s].name;
     if (s % 12 === 0) return (s / 12) + ' octaves';
-    return INTERVALS[s % 12].name + ' + octave';
+    return INTERVALS[s % 12].name + (s < 24 ? ' + octave' : ' + ' + Math.floor(s / 12) + ' octaves');
   }
   function halfSteps(n) { return n === 1 ? '1 half step' : n + ' half steps'; }
 
@@ -149,8 +149,9 @@
         : { kind: 'note', pc: pcs[0], midi: bass, name: noteName(bass), notes: sorted };
     }
     if (pcs.length === 2) {
-      var semis = sorted.length === 2 ? sorted[1] - sorted[0] : mod12(pcs[1] - pcs[0]);
-      return { kind: 'interval', semitones: semis, name: intervalName(semis), low: sorted[0], high: sorted[sorted.length - 1], notes: sorted };
+      // With doubled notes, name the lowest one and the nearest of the other note above it: both ends of the interval that is counted.
+      var top = sorted.filter(function (m) { return mod12(m) === pcs[1]; })[0];
+      return { kind: 'interval', semitones: top - bass, name: intervalName(top - bass), low: bass, high: top, notes: sorted };
     }
     if (pcs.length === 3) {
       var order = ['major', 'minor', 'diminished', 'augmented'];

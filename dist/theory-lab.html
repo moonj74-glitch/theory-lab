@@ -847,7 +847,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var s = Math.abs(Math.round(semitones));
     if (s <= 12) return INTERVALS[s].name;
     if (s % 12 === 0) return (s / 12) + ' octaves';
-    return INTERVALS[s % 12].name + ' + octave';
+    return INTERVALS[s % 12].name + (s < 24 ? ' + octave' : ' + ' + Math.floor(s / 12) + ' octaves');
   }
   function halfSteps(n) { return n === 1 ? '1 half step' : n + ' half steps'; }
 
@@ -899,8 +899,9 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
         : { kind: 'note', pc: pcs[0], midi: bass, name: noteName(bass), notes: sorted };
     }
     if (pcs.length === 2) {
-      var semis = sorted.length === 2 ? sorted[1] - sorted[0] : mod12(pcs[1] - pcs[0]);
-      return { kind: 'interval', semitones: semis, name: intervalName(semis), low: sorted[0], high: sorted[sorted.length - 1], notes: sorted };
+      // With doubled notes, name the lowest one and the nearest of the other note above it: both ends of the interval that is counted.
+      var top = sorted.filter(function (m) { return mod12(m) === pcs[1]; })[0];
+      return { kind: 'interval', semitones: top - bass, name: intervalName(top - bass), low: bass, high: top, notes: sorted };
     }
     if (pcs.length === 3) {
       var order = ['major', 'minor', 'diminished', 'augmented'];
@@ -1133,7 +1134,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     {
       id: 'E1', lab: 'ear', n: 1, tool: 'pitch', need: 6, title: 'High or Low?',
       tagline: 'Hear which way the sound moves.',
-      intro: 'I will play two notes. Is the second one higher or lower than the first? The gaps get smaller as you improve. Replay them as often as you like.',
+      intro: 'I will play two notes. Is the second one higher or lower than the first? The gaps get smaller as you improve, and later the two can be the same. Replay them as often as you like.',
       goal: 'Get 6 comparisons right.',
       bonus: ['Get 4 right in a row.', 'Hear a single half step correctly (the smallest gap).'],
       notes: 'Pitch is how high or low a note sounds. A higher pitch vibrates faster. On a keyboard, notes get higher as you move right.'
@@ -1152,7 +1153,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       intro: 'Every interval has its own color. We start with two very different suspects, the octave and the perfect 5th. More suspects join as you go.',
       goal: 'Identify 6 intervals.',
       bonus: ['Get 3 right in a row.', 'Name an interval played as a chord (both notes at once).'],
-      notes: 'Octave: the same note, higher. Perfect 5th: open and hollow. Major 3rd: bright. Minor 3rd: darker. Whole step: one step up a scale.'
+      notes: 'Octave: the same note, higher. Perfect 5th: open and hollow. Major 3rd: bright. Minor 3rd: darker. Whole step: two half steps.'
     },
     {
       id: 'E4', lab: 'ear', n: 4, tool: 'diff', need: 5, title: 'Spot the Difference',
@@ -1192,7 +1193,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     {
       id: 'C6', lab: 'chord', n: 6, tool: 'song', title: 'Song Builder',
       tagline: 'Chord progressions are the skeleton of songs.',
-      intro: 'Every key has six friendly chords, numbered by where they start in the scale: I, ii, iii, IV, V and vi. Pick a key, build the chords on the cards and I will turn them into a song. The last song is yours to write.',
+      intro: 'Every major key has six friendly chords, numbered by where they start in the scale: I, ii, iii, IV, V and vi. Pick a key, build the chords on the cards and I will turn them into a song. The last song is yours to write.',
       goal: 'Build 3 progressions: the classic, the pop progression, and one of your own.',
       bonus: ['Use a minor chord (ii, iii or vi) in your own progression.', 'Finish a progression in a key other than C.'],
       notes: 'Uppercase numerals are major chords, lowercase are minor. I-IV-V-I is the backbone of blues, folk and rock. I-V-vi-IV turns up in a huge number of pop songs. Starting and ending on I makes a progression feel like it comes home.'
@@ -1422,7 +1423,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var target = T.intervalName(round.semitones);
     var rootN = T.noteName(round.root);
     if (d === round.semitones) {
-      return { correct: true, message: 'Yes! ' + rootN + ' up to ' + T.noteName(midi) + ' is ' + T.halfSteps(d) + ': ' + article(lower(target)) + '.' };
+      return { correct: true, message: 'Yes! ' + rootN + ' up to ' + T.noteName(midi, d === 3 ? 'flat' : undefined) + ' is ' + T.halfSteps(d) + ': ' + article(lower(target)) + '.' };
     }
     if (d === 0) return { correct: false, message: 'That is the root itself. Climb to the right: ' + article(lower(target)) + ' is ' + T.halfSteps(round.semitones) + ' up.' };
     if (d < 0) return { correct: false, message: 'That note is below the root. These intervals climb upward, so head to the right of ' + rootN + '.' };
@@ -1439,7 +1440,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     var res = { status: 'partial', chord: id, message: '' };
     if (id.kind === 'empty') { res.status = 'empty'; res.message = 'Tap a key to choose a root. Any key works.'; return res; }
     if (id.kind === 'note') { res.message = 'Root: ' + T.pcName(id.pc) + '. Now count up 4 half steps (4 keys to the right) for the next note.'; return res; }
-    if (id.kind === 'octave') { res.message = 'That is the same note in two octaves. Pick a different second note.'; return res; }
+    if (id.kind === 'octave') { res.message = 'That is the same note in different octaves. Pick a different second note.'; return res; }
     if (id.kind === 'interval') {
       res.message = id.semitones === 4
         ? 'Major 3rd. Now add one more note 3 half steps above ' + T.pcName(id.high) + '.'
@@ -1454,7 +1455,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       }
       res.status = 'wrong';
       if (id.quality === 'minor') {
-        res.message = 'That is ' + id.name + ', which sounds darker. Raise the middle note (' + id.spelled[1] + ') one half step to ' + T.spellTriad(id.rootPc, 'major')[1] + ' and it turns major.';
+        res.message = 'That is ' + id.name + ', which sounds darker. Raise the third (' + id.spelled[1] + ') one half step to ' + T.spellTriad(id.rootPc, 'major')[1] + ' and it turns major.';
       } else {
         res.message = 'That is ' + id.name + ', an unusual chord. Nice discovery! For major, use root, +4, then +3.';
       }
@@ -1484,7 +1485,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     }
     if (id.kind === 'triad' && id.rootPc === order.root && (id.quality === 'major' || id.quality === 'minor')) {
       var fix = order.quality === 'minor' ? 'lower' : 'raise';
-      return { correct: false, chord: id, message: 'That is ' + id.name + '. To make it ' + order.quality + ', ' + fix + ' the middle note, ' + id.spelled[1] + ', to ' + spelled[1] + '.' };
+      return { correct: false, chord: id, message: 'That is ' + id.name + '. To make it ' + order.quality + ', ' + fix + ' the third, ' + id.spelled[1] + ', to ' + spelled[1] + '.' };
     }
     if (id.kind === 'triad') {
       return { correct: false, chord: id, message: 'That is ' + id.name + ' (' + id.spelled.join('-') + '). The order is ' + targetName + ': ' + spelled.join('-') + '.' };
@@ -2228,7 +2229,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
 
   var KEY = 'theoryLab.save.v1';
   var SCHEMA = 1;
-  var GAME_VERSION = '1.2.9';
+  var GAME_VERSION = '1.2.10';
   var METERS = ['2/4', '3/4', '4/4'];
   var INSTRUMENTS = ['keys', 'bell', 'synth', 'pad', 'organ'];
   var KITS = ['lab', 'junk', 'boom', 'hand'];
@@ -3645,7 +3646,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
       if (acc) out +='<text x="' + (x - 21) + '" y="' + (y + 5) + '" font-size="15" font-weight="700" fill="' + INK + '">' + acc + '</text>';
       out += '<ellipse class="staff-note ' + (p.n.cls || '') + '" cx="' + x + '" cy="' + y + '" rx="6.6" ry="4.9" transform="rotate(-20 ' + x + ' ' + y + ')"/>';
     });
-    var label = 'Staff showing ' + (placed.length ? placed.map(function (p) { return p.n.name + T.octaveOf(p.n.midi); }).join(', ') : 'no notes');
+    var label = 'Staff showing ' + (placed.length ? placed.map(function (p) {
+      // B♯ and C♭ belong to the octave of their letter, not of the key that sounds.
+      var shift = (p.n.name.match(/[♯#]/g) || []).length - (p.n.name.slice(1).match(/[♭b]/g) || []).length;
+      return p.n.name + T.octaveOf(p.n.midi - shift);
+    }).join(', ') : 'no notes');
     if (sig && sig.count) label += ', key signature ' + sig.count + ' ' + sig.type + (sig.count > 1 ? 's' : '');
     return svg('0 0 ' + W + ' ' + H, out, 'staff', label);
   }
@@ -5410,7 +5415,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-duration: .001m
     pitch: {
       adaptive: true, maxLevel: C.PITCH_GAPS.length - 1,
       make: function (rng, s) { return C.makePitchRound(rng, s.level); },
-      question: function () { return 'Was the second note higher or lower than the first?'; },
+      question: function (r) { return 'Was the second note higher or lower than the first' + (r && r.options.indexOf('same') >= 0 ? ', or the same?' : '?'); },
       buttons: function (r) { return [{ label: '▶ Play both', play: 'both', main: true }, { label: 'Note 1', play: 'first' }, { label: 'Note 2', play: 'second' }]; },
       play: function (r, audio, which) {
         var t = audio.now() + 0.05;

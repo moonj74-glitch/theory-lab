@@ -24,7 +24,7 @@
     pitch: {
       adaptive: true, maxLevel: C.PITCH_GAPS.length - 1,
       make: function (rng, s) { return C.makePitchRound(rng, s.level); },
-      question: function () { return 'Was the second note higher or lower than the first?'; },
+      question: function (r) { return 'Was the second note higher or lower than the first' + (r && r.options.indexOf('same') >= 0 ? ', or the same?' : '?'); },
       buttons: function (r) { return [{ label: '▶ Play both', play: 'both', main: true }, { label: 'Note 1', play: 'first' }, { label: 'Note 2', play: 'second' }]; },
       play: function (r, audio, which) {
         var t = audio.now() + 0.05;
